@@ -1,0 +1,2125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Calculadora de bancada | LabNano</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --heading: "Open Sans", "Segoe UI", Arial, sans-serif;
+      --white: #FFFFFF;
+      --ink: #333333;
+      --surface: #F5F5F5;
+      --border: #E3E3E3;
+      --divider: #EEEEEE;
+      --gray: #808080;
+      --blue: #2A6BA3;
+      --navy: #071D41;
+      color: var(--ink);
+      background: var(--white);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, p, dl, dd { margin: 0; }
+    button, input, select { font: inherit; }
+
+    .shell { width: min(100% - 3rem, 66rem); margin-inline: auto; }
+
+    .portal {
+      margin-block: 1.3rem 0;
+      border: 1px solid var(--border);
+      border-radius: .28rem;
+      background: var(--white);
+      padding: clamp(.75rem, 2vw, 1.25rem);
+    }
+    .lab-banner { display: block; }
+    .lab-banner img { display: block; width: 100%; height: auto; }
+
+    .portal-layout {
+      display: grid;
+      grid-template-columns: 11.7rem minmax(0, 1fr);
+      gap: clamp(1rem, 2.5vw, 1.6rem);
+      align-items: start;
+      margin-top: 1.4rem;
+    }
+    .tool-nav {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: .2rem;
+      padding: .65rem;
+    }
+    .tool-nav ul { display: grid; gap: .15rem; list-style: none; margin: 0; padding: 0; }
+    .tool-nav a {
+      display: block;
+      padding: .55rem .65rem;
+      color: var(--blue);
+      text-decoration: none;
+      font-size: .88rem;
+      line-height: 1.25;
+    }
+    .tool-nav a:hover { background: var(--divider); }
+    .tool-nav a[aria-current] { background: var(--blue); color: var(--white); font-weight: 700; }
+    .main-content { min-width: 0; }
+
+    .intro { margin-bottom: 1.2rem; padding-bottom: .9rem; border-bottom: 1px solid var(--divider); }
+    h1 {
+      font-family: var(--heading);
+      font-size: clamp(1.7rem, 4.5vw, 2.25rem);
+      font-weight: 650;
+      line-height: 1.17;
+      letter-spacing: -.026em;
+    }
+    .intro p { margin-top: .5rem; line-height: 1.5; }
+    .intro h1:focus { outline: none; }
+
+    .breadcrumbs { margin-bottom: 1.3rem; font-size: .9rem; }
+    .breadcrumbs ol { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .35rem .65rem; }
+    .breadcrumbs li { display: flex; align-items: baseline; gap: .65rem; }
+    .breadcrumbs li:not(:first-child)::before { content: "/"; }
+    .breadcrumbs a { color: var(--blue); text-underline-offset: .18em; }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .9rem;
+    }
+    .menu-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 6.6rem;
+      gap: .4rem;
+      padding: 1rem 2.25rem 1rem 1.1rem;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--blue);
+      border-radius: .22rem;
+      background: var(--surface);
+      color: var(--blue);
+      text-decoration: none;
+    }
+    .menu-card:hover { border-color: var(--blue); background: var(--divider); }
+    .menu-card::after {
+      content: "";
+      position: absolute;
+      top: calc(50% - .28rem);
+      right: 1.05rem;
+      width: .55rem;
+      height: .55rem;
+      border-top: 2px solid currentColor;
+      border-right: 2px solid currentColor;
+      transform: rotate(45deg);
+    }
+    .menu-title { font-family: var(--heading); font-size: 1.12rem; line-height: 1.23; font-weight: 700; }
+    .menu-description { font-size: .94rem; line-height: 1.45; color: var(--ink); }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .35rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: .25rem;
+      padding: .25rem;
+      margin-bottom: .9rem;
+    }
+    .tabs button {
+      min-height: 3rem;
+      border: 1px solid transparent;
+      border-radius: .15rem;
+      padding: .6rem .75rem;
+      background: transparent;
+      color: var(--blue);
+      cursor: pointer;
+      font-size: .9rem;
+      font-weight: 730;
+      line-height: 1.22;
+    }
+    .tabs button:hover { background: var(--divider); }
+    .tabs button[aria-selected="true"] { background: var(--blue); color: var(--white); }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: .28rem;
+      background: var(--white);
+      padding: clamp(1rem, 3vw, 1.55rem);
+      min-width: 0;
+    }
+    h2 { font-family: var(--heading); font-size: 1.13rem; line-height: 1.25; }
+    .solvents {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: start;
+      gap: 1rem;
+      margin-bottom: .9rem;
+    }
+    .solvents .input-heading { grid-column: 1 / -1; }
+    .input-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    .example-button {
+      min-height: 2.5rem;
+      padding: .35rem .6rem;
+      border: 1px solid var(--blue);
+      border-radius: .2rem;
+      background: var(--white);
+      color: var(--blue);
+      font-size: .85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .example-button:hover { background: var(--surface); }
+    .panel {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+      gap: .9rem;
+      align-items: stretch;
+    }
+    .panel .inputs { display: grid; align-self: start; gap: .95rem; }
+    .hint { font-size: .9rem; line-height: 1.45; margin-top: .25rem; }
+    .field { min-width: 0; }
+    .field label {
+      display: block;
+      margin-bottom: .36rem;
+      font-size: .875rem;
+      line-height: 1.35;
+      font-weight: 680;
+    }
+    .field :is(input, select) {
+      width: 100%;
+      min-width: 0;
+      min-height: 2.85rem;
+      padding: .55rem .75rem;
+      border: 1px solid var(--gray);
+      border-radius: .2rem;
+      color: var(--ink);
+      background: var(--white);
+      font-size: 1rem;
+    }
+    .field input::placeholder { color: var(--gray); opacity: 1; }
+    .field :is(input, select)[aria-invalid="true"] { border: 2px solid var(--navy); }
+    .field-error { margin-top: .35rem; font-size: .85rem; font-weight: 700; line-height: 1.4; }
+
+    .result { padding: 0; align-self: start; container-type: inline-size; }
+    .output-tabs {
+      display: flex;
+      gap: .25rem;
+      padding: .35rem .4rem 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .output-tabs button {
+      min-height: 2.65rem;
+      padding: .4rem .8rem;
+      border: 1px solid var(--border);
+      border-bottom: 0;
+      border-radius: .3rem .3rem 0 0;
+      background: var(--white);
+      color: var(--blue);
+      font-size: .9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .output-tabs button:hover { background: var(--divider); }
+    .output-tabs button[aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: var(--white); }
+    .output-tabs button:focus-visible { outline-offset: -4px; }
+    .output-tabs button[aria-selected="true"]:focus-visible { outline-color: var(--white); }
+    .result-summary, .calculation-body { padding: clamp(1rem, 3vw, 1.55rem); }
+    .result-summary { background: var(--blue); color: var(--white); }
+    .result h2 { margin-bottom: .3rem; }
+    .demo-label {
+      display: none;
+      width: fit-content;
+      margin-block: .5rem;
+      padding: .2rem .45rem;
+      border: 1px solid currentColor;
+      font-size: .82rem;
+      font-weight: 700;
+    }
+    .is-example .demo-label { display: block; }
+    .result-context { color: var(--surface); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .composition { margin-bottom: .85rem; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-block: 1.2rem;
+    }
+    .metrics:last-child { margin-bottom: 0; }
+    .metrics-single { grid-template-columns: minmax(0, 1fr); }
+    .metrics:has(> [data-solvent-c]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+    .metrics:has(> [data-solvent-c]:not([hidden])) .metric {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: .75rem;
+    }
+    .metrics:has(> [data-solvent-c]:not([hidden])) .metric + .metric {
+      border-top: 1px solid var(--white);
+      padding-top: .7rem;
+    }
+    .metric {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: .3rem;
+      min-width: 0;
+    }
+    .metric dt { color: var(--surface); font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .yield-result-basis { display: block; margin-top: .2rem; }
+    .metric dd { grid-row: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .32rem; min-width: 0; }
+    .amount {
+      font-family: var(--heading);
+      font-size: clamp(1.45rem, 8cqi, 2.3rem);
+      font-weight: 735;
+      letter-spacing: -.06em;
+      line-height: 1.12;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .metrics:has(> [data-solvent-c]:not([hidden])) dd { flex-shrink: 0; max-width: 62%; justify-content: end; }
+    .metrics:has(.long-value) { grid-template-columns: minmax(0, 1fr); }
+    .amount.long-value { font-size: clamp(1.15rem, 6cqi, 1.8rem); }
+    @container (max-width: 21rem) {
+      .metrics { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+      .metric + .metric { border-top: 1px solid var(--white); padding-top: .7rem; }
+    }
+    .unit { color: var(--surface); font-weight: 600; font-size: .875rem; }
+    .work {
+      display: grid;
+      gap: .75rem;
+      margin-top: .9rem;
+    }
+    .notice { line-height: 1.55; margin-top: .85rem; overflow-wrap: anywhere; }
+    .calculation-body {
+      min-width: 0;
+      font-size: .9rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .formulas { border-left: 3px solid var(--blue); padding: .6rem .75rem; background: var(--surface); color: var(--navy); }
+    .formulas p + p { margin-top: .15rem; }
+    .calculation-body h3 { margin: 0; font-size: .93rem; }
+    .math-steps { margin: .25rem 0 0; padding-inline-start: 1.35rem; font-variant-numeric: tabular-nums; }
+    .math-steps li + li { margin-top: .2rem; }
+    .math-steps li:last-child { font-weight: 700; }
+    .calculation-explanation { margin-top: .9rem; border-top: 1px solid var(--border); padding-top: .7rem; }
+    .calculation-explanation p + p { margin-top: .3rem; }
+
+    .note {
+      display: flex;
+      align-items: start;
+      gap: .55rem;
+      margin-top: 1.1rem;
+      font-size: .875rem;
+      line-height: 1.55;
+    }
+    .note-mark {
+      flex: 0 0 1.2rem;
+      display: grid;
+      place-items: center;
+      height: 1.2rem;
+      margin-top: .08rem;
+      border: 1px solid var(--blue);
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: .75rem;
+    }
+    .site-footer { font-size: .85rem; line-height: 1.5; padding: 1rem 0 1.5rem; }
+    .history-link { grid-column: 1 / -1; min-height: 5.5rem; }
+    .history-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .55rem .8rem;
+    }
+    .history-actions a, .history-entry summary {
+      color: var(--blue);
+      font-weight: 700;
+      font-size: .9rem;
+      text-underline-offset: .16rem;
+    }
+    .save-area { padding: .8rem 1rem; border-top: 1px solid var(--border); }
+    .save-area .history-actions { justify-content: space-between; }
+    .example-button.primary { color: var(--white); background: var(--blue); }
+    .example-button.subtle { border-color: var(--border); color: var(--ink); }
+    .example-button:disabled { color: var(--ink); background: var(--surface); border-color: var(--border); cursor: not-allowed; }
+    .history-status:not(:empty) { margin-block: .7rem; font-weight: 600; line-height: 1.45; font-size: .9rem; }
+    .history-toolbar { padding-block: .8rem; border-bottom: 1px solid var(--border); }
+    .history-count { margin-right: auto; font-size: .95rem; }
+    .history-list { display: grid; gap: .9rem; margin-block: 1rem; }
+    .history-entry { padding: 1rem; border-left: 3px solid var(--blue); overflow-wrap: anywhere; line-height: 1.5; }
+    .history-entry h2 { margin: .2rem 0 .45rem; }
+    .history-entry .meta { font-size: .85rem; }
+    .history-entry .saved-summary { font-weight: 600; color: var(--blue); }
+    .history-entry .saved-note { margin-top: .45rem; white-space: pre-wrap; }
+    .history-entry details { margin-block: .85rem; border-block: 1px solid var(--divider); }
+    .history-entry summary { padding-block: .65rem; cursor: pointer; }
+    .history-entry h3 { font-size: 1rem; margin: .7rem 0 .3rem; }
+    .saved-work { background: var(--surface); padding: .8rem; margin-bottom: .8rem; font-size: .9rem; }
+    .saved-work p + p { margin-top: .35rem; }
+    .history-recovery { padding: 1rem; border-left: 3px solid var(--navy); background: var(--surface); line-height: 1.5; }
+    .history-recovery .history-actions { margin-top: .8rem; }
+    .history-empty { background: var(--surface); padding: 1.4rem; line-height: 1.55; }
+    #history-dialog {
+      width: min(28rem, 94vw);
+      padding: 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: .35rem;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    #history-dialog::backdrop { background: var(--navy); opacity: .45; }
+    #history-dialog form, #history-fields { display: grid; gap: 1rem; }
+    #history-dialog .history-actions { justify-content: flex-end; }
+    #history-dialog textarea {
+      width: 100%; font: inherit; padding: .6rem; resize: vertical;
+      border: 1px solid var(--gray); border-radius: .2rem;
+    }
+
+    @media (max-width: 58rem) {
+      .portal-layout { grid-template-columns: minmax(0, 1fr); }
+      .tool-nav { display: none; }
+    }
+
+    @media (max-width: 42rem) {
+      .shell { width: calc(100% - 2rem); }
+      .portal { margin-top: .8rem; }
+      .solvents { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+      .solvent-c-name { grid-column: 1 / -1; }
+      .panel, .menu-grid { grid-template-columns: minmax(0, 1fr); }
+      .menu-card { min-height: 6.3rem; }
+    }
+
+    @media (max-width: 28rem) {
+      .shell { width: calc(100% - 1rem); }
+      .lab-banner img { aspect-ratio: 2.5; object-fit: cover; object-position: left center; }
+      .solvents { grid-template-columns: minmax(0, 1fr); }
+      .tabs button { padding-inline: .25rem; }
+      .output-tabs button { flex: 1; padding-inline: .35rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell portal">
+    <header>
+      <a class="lab-banner" href="https://labnano.furg.br/" aria-label="Acessar o site oficial do LabNano">
+        <!-- Imagem header5.png incorporada para permitir abrir o HTML sozinho. -->
+        <img src="data:image/png;base64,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" width="940" height="200" alt="LabNano — Laboratório de Nanotecnologia">
+      </a>
+    </header>
+    <div class="portal-layout">
+      <nav class="tool-nav" aria-label="Ferramentas da calculadora">
+        <ul>
+          <li><a href="#inicio" aria-current="page">Início</a></li>
+          <li><a href="#misturas">Misturas de solventes</a></li>
+          <li><a href="#solucoes">Preparo de soluções</a></li>
+          <li><a href="#rendimento">Rendimento</a></li>
+          <li><a href="#rf">Fator de retenção (Rf)</a></li>
+          <li><a href="#historico">Histórico de cálculos</a></li>
+        </ul>
+      </nav>
+      <div class="main-content">
+        <nav class="breadcrumbs" aria-label="Localização" hidden>
+          <ol>
+            <li><a href="#inicio">Início</a></li>
+            <li id="breadcrumb-solutions" hidden><a href="#solucoes">Preparo de soluções</a></li>
+            <li id="breadcrumb-current" aria-current="page"></li>
+          </ol>
+        </nav>
+
+        <section class="screen" id="screen-home" data-screen="inicio" aria-labelledby="home-heading">
+          <div class="intro">
+            <h1 id="home-heading">Calculadora de bancada</h1>
+            <p>Escolha uma ferramenta para começar.</p>
+          </div>
+          <nav class="menu-grid" aria-label="Calculadoras">
+            <a class="menu-card" href="#misturas">
+              <span class="menu-title">Misturas de solventes</span>
+              <span class="menu-description">Prepare ou ajuste a fase móvel para CCD ou cromatografia em coluna.</span>
+            </a>
+            <a class="menu-card" href="#solucoes">
+              <span class="menu-title">Preparo de soluções</span>
+              <span class="menu-description">Calcule quanto soluto líquido ou sólido usar.</span>
+            </a>
+            <a class="menu-card" href="#rendimento">
+              <span class="menu-title">Rendimento</span>
+              <span class="menu-description">Desconte a tara do recipiente e compare a massa obtida com a inicial.</span>
+            </a>
+            <a class="menu-card" href="#rf">
+              <span class="menu-title">Fator de retenção (Rf)</span>
+              <span class="menu-description">Compare a migração da mancha e da frente do solvente na CCD.</span>
+            </a>
+            <a class="menu-card history-link" href="#historico">
+              <span class="menu-title">Histórico de cálculos</span>
+              <span class="menu-description">Consulte e reutilize cálculos salvos neste navegador.</span>
+            </a>
+          </nav>
+        </section>
+
+        <section class="screen" id="screen-history" data-screen="historico" aria-labelledby="history-heading" hidden>
+          <div class="intro">
+            <h1 id="history-heading">Histórico de cálculos</h1>
+            <p>Os registros ficam neste navegador, neste endereço. Quem usa o mesmo perfil pode consultá-los.</p>
+          </div>
+          <div class="history-actions history-toolbar">
+            <strong class="history-count" id="history-count"></strong>
+            <button class="example-button" type="button" id="history-export">Exportar JSON</button>
+            <button class="example-button" type="button" id="history-import">Importar JSON</button>
+            <input type="file" id="history-file" accept=".json,application/json" hidden>
+            <button class="example-button subtle" type="button" id="history-clear">Limpar histórico</button>
+          </div>
+          <p class="hint">Exporte uma cópia antes de limpar os dados do navegador ou mudar de dispositivo. A importação mantém os registros existentes.</p>
+          <p id="history-status" class="history-status" role="status"></p>
+          <div id="history-recovery" class="history-recovery" hidden>
+            <p>Baixe os dados brutos antes de reiniciar. O arquivo guarda tudo o que estava salvo, para análise ou recuperação posterior.</p>
+            <div class="history-actions">
+              <button class="example-button" type="button" id="history-raw">Baixar dados brutos</button>
+              <button class="example-button subtle" type="button" id="history-reset" disabled>Reiniciar histórico</button>
+            </div>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <section class="screen" id="screen-mixtures" data-screen="misturas" aria-labelledby="mixtures-heading" hidden>
+          <div class="intro">
+            <h1 id="mixtures-heading">Misturas de solventes</h1>
+            <p>Prepare ou ajuste misturas para cromatografia em camada delgada (CCD) e em coluna.</p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Modo de cálculo">
+            <button type="button" id="tab-prepare" role="tab" aria-selected="true" aria-controls="prepare">Preparar do zero</button>
+            <button type="button" id="tab-adjust" role="tab" aria-selected="false" aria-controls="adjust" tabindex="-1">Ajustar uma mistura existente</button>
+          </div>
+
+          <form id="calculator" autocomplete="off" novalidate>
+            <section class="card solvents" aria-labelledby="solvents-title">
+              <div class="input-heading">
+                <h2 id="solvents-title">Solventes</h2>
+                <button class="example-button" type="button" data-example-button>Carregar exemplo</button>
+              </div>
+              <div class="field">
+                <label for="solvent-a">Solvente A</label>
+                <input id="solvent-a" type="text" data-example="Hexano" required aria-describedby="solvent-a-error">
+                <p class="field-error" id="solvent-a-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="solvent-b">Solvente B</label>
+                <input id="solvent-b" type="text" data-example="Acetato de etila" required aria-describedby="solvent-b-error">
+                <p class="field-error" id="solvent-b-error" hidden></p>
+              </div>
+              <div class="field solvent-c-name">
+                <label for="solvent-c">Solvente C (opcional)</label>
+                <input id="solvent-c" type="text" placeholder="Ex.: modificador ácido">
+              </div>
+            </section>
+
+            <div class="panel" id="prepare" role="tabpanel" aria-labelledby="tab-prepare">
+              <section class="card inputs" aria-labelledby="prepare-title">
+                <h2 id="prepare-title">Dados do preparo</h2>
+                <div class="field">
+                  <label for="final-volume">Volume final desejado (mL)</label>
+                  <input id="final-volume" type="text" inputmode="decimal" data-example="250" required aria-describedby="final-volume-error">
+                  <p class="field-error" id="final-volume-error" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="prepare-percent">Concentração de B (% v/v)</label>
+                  <input id="prepare-percent" type="text" inputmode="decimal" data-example="10" required aria-describedby="prepare-percent-error">
+                  <p class="field-error" id="prepare-percent-error" hidden></p>
+                </div>
+                <div class="field" data-solvent-c hidden>
+                  <label for="prepare-percent-c">Concentração de C (% v/v)</label>
+                  <input id="prepare-percent-c" type="text" inputmode="decimal" disabled aria-describedby="prepare-percent-c-error">
+                  <p class="field-error" id="prepare-percent-c-error" hidden></p>
+                </div>
+              </section>
+              <section class="card result" aria-labelledby="prepare-result-title">
+                <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
+                  <h2 id="prepare-result-title">Volumes para medir</h2>
+                  <p class="demo-label">Exemplo de demonstração</p>
+                  <p class="notice" hidden></p>
+                  <div class="result-data" hidden>
+                    <p class="result-context">Volume final desejado · <span id="prepare-volume-context"></span> mL</p>
+                    <dl class="metrics">
+                      <div class="metric">
+                        <dt id="prepare-name-a"></dt>
+                        <dd><span class="amount" id="prepare-amount-a"></span> <span class="unit" id="prepare-amount-a-unit">mL</span></dd>
+                      </div>
+                      <div class="metric">
+                        <dt id="prepare-name-b"></dt>
+                        <dd><span class="amount" id="prepare-amount-b"></span> <span class="unit" id="prepare-amount-b-unit">mL</span></dd>
+                      </div>
+                      <div class="metric" data-solvent-c hidden>
+                        <dt id="prepare-name-c"></dt>
+                        <dd><span class="amount" id="prepare-amount-c"></span> <span class="unit" id="prepare-amount-c-unit">mL</span></dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+                <div class="calculation-body" hidden>
+                  <h2 id="prepare-method-title">Fórmulas</h2>
+                  <div class="formulas">
+                    <p><strong>Volume de B</strong> = volume final × % de B ÷ 100</p>
+                    <p data-solvent-c hidden><strong>Volume de C</strong> = volume final × % de C ÷ 100</p>
+                    <p><strong>Volume de A</strong> = volume final − volume de B<span data-solvent-c hidden> − volume de C</span></p>
+                  </div>
+                  <p class="demo-label">Exemplo de demonstração</p>
+                  <p class="notice" hidden></p>
+                  <div class="work" hidden>
+                    <section>
+                      <h3>Volume de B</h3>
+                      <ol class="math-steps" id="prepare-work-b"></ol>
+                    </section>
+                    <section data-solvent-c hidden>
+                      <h3>Volume de C</h3>
+                      <ol class="math-steps" id="prepare-work-c"></ol>
+                    </section>
+                    <section>
+                      <h3>Volume de A</h3>
+                      <ol class="math-steps" id="prepare-work-a"></ol>
+                    </section>
+                  </div>
+                  <div class="calculation-explanation">
+                    <p>Divida a concentração de cada componente informado por 100 para obter sua fração em volume. Multiplique essa fração pelo volume final. A ocupa o volume restante.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div class="panel" id="adjust" role="tabpanel" aria-labelledby="tab-adjust" hidden>
+              <section class="card inputs" aria-labelledby="adjust-title">
+                <div>
+                  <h2 id="adjust-title">Mistura inicial e alvo</h2>
+                  <p class="hint" id="adjust-hint">Adicione apenas B puro. O volume de A fica constante.</p>
+                </div>
+                <div class="field">
+                  <label for="initial-volume">Volume inicial (mL)</label>
+                  <input id="initial-volume" type="text" inputmode="decimal" data-example="250" required aria-describedby="initial-volume-error">
+                  <p class="field-error" id="initial-volume-error" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="initial-percent">Concentração inicial de B (% v/v)</label>
+                  <input id="initial-percent" type="text" inputmode="decimal" data-example="4" required aria-describedby="initial-percent-error">
+                  <p class="field-error" id="initial-percent-error" hidden></p>
+                </div>
+                <div class="field" data-solvent-c hidden>
+                  <label for="initial-percent-c">Concentração inicial de C (% v/v)</label>
+                  <input id="initial-percent-c" type="text" inputmode="decimal" disabled aria-describedby="initial-percent-c-error">
+                  <p class="field-error" id="initial-percent-c-error" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="target-percent">Concentração desejada de B (% v/v)</label>
+                  <input id="target-percent" type="text" inputmode="decimal" data-example="7,5" required aria-describedby="target-percent-error">
+                  <p class="field-error" id="target-percent-error" hidden></p>
+                </div>
+              </section>
+              <section class="card result" aria-labelledby="adjust-result-title">
+                <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
+                  <h2 id="adjust-result-title">Ajuste da mistura</h2>
+                  <p class="demo-label">Exemplo de demonstração</p>
+                  <p class="notice" hidden></p>
+                  <div class="result-data" hidden>
+                    <p class="result-context">Volume inicial · <span id="adjust-volume-context"></span> mL</p>
+                    <dl class="metrics">
+                      <div class="metric">
+                        <dt id="adjust-name-b"></dt>
+                        <dd><span class="amount" id="adjust-amount-b"></span> <span class="unit" id="adjust-amount-b-unit">mL</span></dd>
+                      </div>
+                      <div class="metric">
+                        <dt>Volume final estimado</dt>
+                        <dd><span class="amount" id="adjust-final-volume"></span> <span class="unit" id="adjust-final-volume-unit">mL</span></dd>
+                      </div>
+                    </dl>
+                    <p class="result-context composition" id="adjust-composition" data-solvent-c hidden></p>
+                  </div>
+                </div>
+                <div class="calculation-body" hidden>
+                  <h2 id="adjust-method-title">Fórmulas</h2>
+                  <div class="formulas">
+                    <p><strong>Volume de B a adicionar</strong> = volume inicial × (% de B no alvo − % inicial de B) ÷ (100 − % de B no alvo)</p>
+                    <p><strong>Volume final</strong> = volume inicial + volume de B adicionado</p>
+                    <p data-solvent-c hidden><strong>% inicial de A</strong> = 100 − % inicial de B − % inicial de C</p>
+                    <p data-solvent-c hidden><strong>% final de A ou C</strong> = % inicial do componente × (100 − % de B no alvo) ÷ (100 − % inicial de B)</p>
+                  </div>
+                  <p class="demo-label">Exemplo de demonstração</p>
+                  <p class="notice" hidden></p>
+                  <div class="work" hidden>
+                    <section>
+                      <h3>Volume de B a adicionar</h3>
+                      <ol class="math-steps" id="adjust-work-b"></ol>
+                    </section>
+                    <section>
+                      <h3>Volume final</h3>
+                      <ol class="math-steps" id="adjust-work-volume"></ol>
+                    </section>
+                    <section data-solvent-c hidden>
+                      <h3>Composição de A e C</h3>
+                      <ol class="math-steps" id="adjust-work-c"></ol>
+                    </section>
+                  </div>
+                  <div class="calculation-explanation">
+                    <p>Ao adicionar B puro, o volume de B e o volume total aumentam na mesma quantidade. A fórmula calcula a adição para um alvo abaixo de 100%. Se a mistura já está no alvo, a adição é zero.</p>
+                    <p data-solvent-c hidden>Os volumes de A e C permanecem constantes. Calcule a concentração final de cada um com base no novo volume total.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </form>
+
+          <p class="note"><span class="note-mark" aria-hidden="true">i</span><span>Cálculos nominais em % v/v (volume por volume). As contas assumem que os volumes são aditivos. <span data-solvent-c hidden>Se C for uma solução de modificador, use a porcentagem em volume da solução que será medida.</span></span></p>
+        </section>
+        <section class="screen" id="screen-solutions" data-screen="solucoes" aria-labelledby="solutions-heading" hidden>
+          <div class="intro">
+            <h1 id="solutions-heading">Preparo de soluções</h1>
+            <p>Escolha o tipo de soluto para calcular quanto medir ou pesar.</p>
+          </div>
+
+          <nav class="menu-grid" aria-label="Tipo de soluto">
+            <a class="menu-card" href="#solucoes/liquido">
+              <strong class="menu-title">Soluto líquido</strong>
+              <span class="menu-description">Calcule o volume a medir para uma concentração em % v/v.</span>
+            </a>
+            <a class="menu-card" href="#solucoes/solido">
+              <strong class="menu-title">Soluto sólido</strong>
+              <span class="menu-description">Calcule a massa a pesar a partir da concentração desejada.</span>
+            </a>
+          </nav>
+        </section>
+
+        <section class="screen" id="screen-liquid" data-screen="solucoes/liquido" aria-labelledby="solution-liquid-title" hidden>
+          <div class="intro">
+            <h1 id="solution-liquid-title">Solução com soluto líquido</h1>
+            <p>Calcule o volume de soluto líquido puro necessário para obter a concentração desejada.</p>
+          </div>
+
+          <form class="panel" id="solution-liquid-form" autocomplete="off" novalidate>
+            <section class="card inputs" aria-labelledby="solution-liquid-input-heading">
+              <div class="input-heading">
+                <h2 id="solution-liquid-input-heading">Dados do preparo</h2>
+                <button class="example-button" type="button" data-example-button>Carregar exemplo</button>
+              </div>
+              <div class="field">
+                <label for="solution-liquid-volume">Volume final da solução (mL)</label>
+                <input id="solution-liquid-volume" type="text" inputmode="decimal" data-example="250" required aria-describedby="solution-liquid-volume-error">
+                <p class="field-error" id="solution-liquid-volume-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="solution-liquid-concentration">Concentração desejada (% v/v)</label>
+                <input id="solution-liquid-concentration" type="text" inputmode="decimal" data-example="10" required aria-describedby="solution-liquid-concentration-error">
+                <p class="field-error" id="solution-liquid-concentration-error" hidden></p>
+              </div>
+            </section>
+
+            <section class="card result" aria-labelledby="solution-liquid-result-heading">
+              <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
+                <h2 id="solution-liquid-result-heading">Volume a medir</h2>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="result-data" hidden>
+                  <p class="result-context" id="solution-liquid-context"></p>
+                  <dl class="metrics metrics-single">
+                    <div class="metric">
+                      <dt>Soluto líquido</dt>
+                      <dd><span class="amount" id="solution-liquid-amount"></span> <span class="unit" id="solution-liquid-amount-unit">mL</span></dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+              <div class="calculation-body" hidden>
+                <h2 id="liquid-method-title">Fórmula</h2>
+                <div class="formulas">
+                  <p><strong>Volume de soluto (mL)</strong> = volume final (mL) × concentração (% v/v) ÷ 100</p>
+                </div>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="work" hidden>
+                  <ol class="math-steps" id="solution-liquid-work"></ol>
+                </div>
+                <div class="calculation-explanation">
+                  <p>A concentração em % v/v indica quantos mililitros de soluto há em 100 mL de solução. Divida o valor percentual por 100 e multiplique pelo volume final.</p>
+                  <p id="solution-liquid-instruction" data-calculated hidden></p>
+                </div>
+              </div>
+            </section>
+          </form>
+        </section>
+
+        <section class="screen" id="screen-solid" data-screen="solucoes/solido" aria-labelledby="solution-solid-title" hidden>
+          <div class="intro">
+            <h1 id="solution-solid-title">Solução com soluto sólido</h1>
+            <p>Calcule quanto soluto sólido pesar para preparar a solução na concentração desejada.</p>
+          </div>
+
+          <form class="panel" id="solution-solid-form" autocomplete="off" novalidate>
+            <section class="card inputs" aria-labelledby="solution-solid-input-heading">
+              <div class="input-heading">
+                <h2 id="solution-solid-input-heading">Dados do preparo</h2>
+                <button class="example-button" type="button" data-example-button>Carregar exemplo</button>
+              </div>
+              <div class="field">
+                <label for="solution-solid-volume">Volume final da solução (mL)</label>
+                <input id="solution-solid-volume" type="text" inputmode="decimal" data-example="100" required aria-describedby="solution-solid-volume-error">
+                <p class="field-error" id="solution-solid-volume-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="solution-solid-unit">Unidade da concentração</label>
+                <select id="solution-solid-unit" aria-describedby="solution-solid-method-text">
+                  <option value="mass-percent">% m/v</option>
+                  <option value="milligrams-per-milliliter">mg/mL</option>
+                  <option value="grams-per-liter">g/L</option>
+                  <option value="moles-per-liter">M (mol/L)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="solution-solid-concentration" id="solution-solid-concentration-label">Concentração desejada (% m/v)</label>
+                <input id="solution-solid-concentration" type="text" inputmode="decimal" data-example="2" required aria-describedby="solution-solid-concentration-error">
+                <p class="field-error" id="solution-solid-concentration-error" hidden></p>
+              </div>
+              <div class="field" id="solution-solid-molar-mass-field" hidden>
+                <label for="solution-solid-molar-mass">Massa molar do soluto (g/mol)</label>
+                <input id="solution-solid-molar-mass" type="text" inputmode="decimal" disabled aria-describedby="solution-solid-molar-mass-error">
+                <p class="field-error" id="solution-solid-molar-mass-error" hidden></p>
+              </div>
+            </section>
+
+            <section class="card result" aria-labelledby="solution-solid-result-heading">
+              <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
+                <h2 id="solution-solid-result-heading">Massa a pesar</h2>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="result-data" hidden>
+                  <p class="result-context" id="solution-solid-context"></p>
+                  <dl class="metrics metrics-single">
+                    <div class="metric">
+                      <dt>Soluto sólido</dt>
+                      <dd><span class="amount" id="solution-solid-amount"></span> <span class="unit" id="solution-solid-mass-unit"></span></dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+              <div class="calculation-body" hidden>
+                <h2 id="solid-method-title">Fórmula</h2>
+                <div class="formulas">
+                  <p><strong id="solution-solid-method-mass">Massa (g)</strong> = <span id="solution-solid-method-formula">concentração (% m/v) × volume final (mL) ÷ 100</span></p>
+                </div>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="work" hidden>
+                  <ol class="math-steps" id="solution-solid-work"></ol>
+                </div>
+                <div class="calculation-explanation">
+                  <p id="solution-solid-method-text">Cada 1% m/v corresponde a 1 g de soluto em 100 mL de solução. Ajuste essa proporção ao volume final desejado.</p>
+                  <p id="solution-solid-instruction" data-calculated hidden></p>
+                </div>
+              </div>
+            </section>
+          </form>
+        </section>
+
+        <section class="screen" id="screen-yield" data-screen="rendimento" aria-labelledby="yield-heading" hidden>
+          <div class="intro">
+            <h1 id="yield-heading">Rendimento da extração</h1>
+            <p>Desconte a massa do recipiente e compare a massa obtida com a massa inicial da amostra.</p>
+          </div>
+
+          <form id="yield-form" class="panel" autocomplete="off" novalidate>
+            <section class="card inputs" aria-labelledby="yield-inputs">
+              <div class="input-heading">
+                <h2 id="yield-inputs">Pesagens</h2>
+                <button class="example-button" type="button" data-example-button>Carregar exemplo</button>
+              </div>
+              <div class="field">
+                <label for="yield-initial">Massa inicial da amostra (g)</label>
+                <input id="yield-initial" type="text" inputmode="decimal" data-example="25" required aria-describedby="yield-initial-error">
+                <p class="field-error" id="yield-initial-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="yield-basis">Base da massa inicial</label>
+                <select id="yield-basis" data-example="seca">
+                  <option value="nao-informada">Não informada</option>
+                  <option value="fresca">Amostra fresca</option>
+                  <option value="seca">Amostra seca</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="yield-tare">Massa do recipiente vazio (g)</label>
+                <input id="yield-tare" type="text" inputmode="decimal" data-example="42,8" required aria-describedby="yield-tare-error">
+                <p class="field-error" id="yield-tare-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="yield-gross">Massa do recipiente com o produto (g)</label>
+                <input id="yield-gross" type="text" inputmode="decimal" data-example="44,05" required aria-describedby="yield-gross-error">
+                <p class="field-error" id="yield-gross-error" hidden></p>
+              </div>
+            </section>
+
+            <section class="card result" aria-labelledby="yield-result-title">
+              <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
+                <h2 id="yield-result-title">Rendimento da extração</h2>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="result-data" hidden>
+                  <dl class="metrics">
+                    <div class="metric">
+                      <dt>Massa líquida do produto</dt>
+                      <dd><span class="amount" id="yield-net"></span> <span class="unit">g</span></dd>
+                    </div>
+                    <div class="metric">
+                      <dt>Rendimento em massa <span class="yield-result-basis" id="yield-result-basis"></span></dt>
+                      <dd><span class="amount" id="yield-percent"></span> <span class="unit">%</span></dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+              <div class="calculation-body" hidden>
+                <h2 id="yield-method-title">Fórmulas</h2>
+                <div class="formulas">
+                  <p><strong>Massa líquida</strong> = massa do recipiente com produto − massa do recipiente vazio</p>
+                  <p><strong>Rendimento (%)</strong> = massa líquida ÷ massa inicial da amostra × 100</p>
+                </div>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="work" hidden>
+                  <section>
+                    <h3>Massa líquida</h3>
+                    <ol class="math-steps" id="yield-work-net"></ol>
+                  </section>
+                  <section>
+                    <h3>Rendimento em massa</h3>
+                    <ol class="math-steps" id="yield-work-percent"></ol>
+                  </section>
+                </div>
+                <div class="calculation-explanation">
+                  <p>Subtraia a tara para obter a massa do produto. Divida pela massa inicial, na mesma unidade, e multiplique por 100. Use a base da massa inicial ao comparar rendimentos.</p>
+                </div>
+              </div>
+            </section>
+          </form>
+        </section>
+
+        <section class="screen" id="screen-rf" data-screen="rf" aria-labelledby="rf-heading" hidden>
+          <div class="intro">
+            <h1 id="rf-heading">Fator de retenção (Rf) em CCD</h1>
+            <p>Compare a migração da mancha e da frente do solvente na cromatografia em camada delgada.</p>
+          </div>
+
+          <form id="rf-form" class="panel" autocomplete="off" novalidate>
+            <section class="card inputs" aria-labelledby="rf-inputs">
+              <div>
+                <div class="input-heading">
+                  <h2 id="rf-inputs">Distâncias na placa</h2>
+                  <button class="example-button" type="button" data-example-button>Carregar exemplo</button>
+                </div>
+                <p class="hint">Meça as duas distâncias a partir da linha de aplicação.</p>
+              </div>
+              <div class="field">
+                <label for="rf-unit">Unidade das duas distâncias</label>
+                <select id="rf-unit">
+                  <option value="cm">Centímetros (cm)</option>
+                  <option value="mm">Milímetros (mm)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="rf-spot">Distância até o centro da mancha</label>
+                <input id="rf-spot" type="text" inputmode="decimal" data-example="2,4" required aria-describedby="rf-spot-error">
+                <p class="field-error" id="rf-spot-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="rf-front">Distância até a frente do solvente</label>
+                <input id="rf-front" type="text" inputmode="decimal" data-example="6" required aria-describedby="rf-front-error">
+                <p class="field-error" id="rf-front-error" hidden></p>
+              </div>
+            </section>
+
+            <section class="card result" aria-labelledby="rf-result-title">
+              <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
+                <h2 id="rf-result-title">Fator de retenção</h2>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="result-data" hidden>
+                  <dl class="metrics metrics-single">
+                    <div class="metric">
+                      <dt>Rf · valor sem unidade</dt>
+                      <dd><span class="amount" id="rf-value"></span></dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+              <div class="calculation-body" hidden>
+                <h2 id="rf-method-title">Fórmula</h2>
+                <div class="formulas">
+                  <p><strong>Rf</strong> = distância até o centro da mancha ÷ distância até a frente do solvente</p>
+                </div>
+                <p class="demo-label">Exemplo de demonstração</p>
+                <p class="notice" hidden></p>
+                <div class="work" hidden>
+                  <ol class="math-steps" id="rf-work"></ol>
+                </div>
+                <div class="calculation-explanation">
+                  <p>Meça as duas distâncias a partir da linha de aplicação. Divida a distância até o centro da mancha pela distância até a frente do solvente. A unidade se cancela quando é a mesma nas duas medições.</p>
+                </div>
+              </div>
+            </section>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="shell site-footer">
+    <p><strong id="app-version"></strong> · Desenvolvido por alunos da graduação. Esta página não possui vínculo institucional com a FURG.</p>
+  </footer>
+
+  <dialog id="history-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-text">
+    <form id="history-action" autocomplete="off">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-text" class="hint"></p>
+      <div id="history-fields">
+        <div class="field">
+          <label for="record-name">Nome do cálculo (opcional)</label>
+          <input type="text" id="record-name" placeholder="Ex.: Fração 03">
+        </div>
+        <div class="field">
+          <label for="record-note">Observações (opcional)</label>
+          <textarea id="record-note" rows="3"></textarea>
+        </div>
+      </div>
+      <p id="dialog-error" role="alert" class="history-status"></p>
+      <div class="history-actions">
+        <button class="example-button subtle" type="button" id="dialog-cancel">Cancelar</button>
+        <button class="example-button primary" type="submit" id="dialog-confirm">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    // BEGIN APP CONFIG
+    // Versão e limites do aplicativo. Estes valores não se repetem em nenhum outro trecho.
+    const appConfig = Object.freeze({
+      // Versão exibida no rodapé e gravada em cada novo registro (apenas informativa).
+      version: 'Beta 1.2',
+      // Versão das fórmulas. Aumente somente quando um cálculo mudar de resultado.
+      // Registros com versão de fórmula igual ou menor continuam aceitos.
+      formulaVersion: 1,
+      historyKey: 'labnano.history.v1',
+      backupFormat: 'labnano-1',
+      historyLimit: 500,
+      historyWarningRatio: 0.9,
+      nameMaxLength: 100,
+      noteMaxLength: 600,
+      versionMaxLength: 40,
+      importMaxMegabytes: 16
+    });
+    // END APP CONFIG
+
+    const byId = (id) => document.getElementById(id);
+    const form = byId('calculator');
+    const mixtureScreen = byId('screen-mixtures');
+    const mixtureTabs = Array.from(mixtureScreen.querySelectorAll('.tabs [role="tab"]'));
+    const solventCElements = mixtureScreen.querySelectorAll('[data-solvent-c]');
+    const decimal = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+    let activePanel = byId('prepare');
+
+    function showFieldError(input, message) {
+      const error = byId(`${input.id}-error`);
+      error.textContent = message;
+      error.hidden = !message;
+      if (message) {
+        input.setAttribute('aria-invalid', 'true');
+      } else {
+        input.removeAttribute('aria-invalid');
+      }
+    }
+
+    function readName(id) {
+      const input = byId(id);
+      const name = input.value.trim();
+      showFieldError(input, name || !input.dataset.visited ? '' : 'Informe o nome do solvente.');
+      return name;
+    }
+
+    function readQuantity(id, { min = 0, inclusive = false, max = Infinity, minMessage, maxMessage } = {}) {
+      const input = byId(id);
+      const raw = input.value.trim();
+      const value = Number(raw.replace(',', '.'));
+      let message = '';
+
+      if (!raw) {
+        showFieldError(input, input.dataset.visited ? 'Preencha este campo.' : '');
+        return null;
+      }
+
+      if (!decimal.test(raw) || !Number.isFinite(value)) {
+        message = 'Informe um número usando vírgula ou ponto para os decimais.';
+      } else if (value === 0 && /[1-9]/.test(raw)) {
+        message = 'O valor está abaixo do limite de cálculo.';
+      } else if (value < min || (!inclusive && value === min)) {
+        message = minMessage || (inclusive ? `O valor mínimo é ${formatQuantity(min)}.` : `O valor deve ser maior que ${formatQuantity(min)}.`);
+      } else if (value > max) {
+        message = maxMessage || `O valor máximo é ${formatQuantity(max)}.`;
+      }
+
+      showFieldError(input, message);
+      return message ? null : { value, text: raw.replace('.', ',') };
+    }
+
+    function readNumber(id, isPercent = false) {
+      const percentageRange = 'Use uma porcentagem entre 0 e 100.';
+      return readQuantity(id, isPercent
+        ? { inclusive: true, max: 100, minMessage: percentageRange, maxMessage: percentageRange }
+        : { minMessage: 'O volume deve ser maior que zero.' });
+    }
+
+    function formatQuantity(value, digits = 2, minimumDigits = 0) {
+      const magnitude = Math.abs(value);
+      let options = { maximumFractionDigits: digits, minimumFractionDigits: minimumDigits };
+      // Preserve pelo menos três algarismos significativos em quantidades pequenas.
+      if (magnitude >= 1e9 || (magnitude > 0 && magnitude < 0.000001)) {
+        options = { maximumSignificantDigits: 8, notation: 'scientific' };
+      } else if (magnitude > 0) {
+        options.maximumFractionDigits = Math.max(digits, 2 - Math.floor(Math.log10(magnitude)));
+        // Evite transformar um valor próximo de um limite em 1 ou 100.
+        for (const limit of [1, 100]) {
+          const distance = Math.abs(magnitude - limit);
+          if (distance > 0 && distance < 0.5 * 10 ** -digits && distance > Number.EPSILON * limit * 4) {
+            options.maximumFractionDigits = Math.min(16, Math.ceil(-Math.log10(distance)) + 1);
+          }
+        }
+      }
+      return new Intl.NumberFormat('pt-BR', options).format(value === 0 ? 0 : value);
+    }
+
+    function displayVolume(id, milliliters, digits = 4, minimumDigits = 0) {
+      const useMicroliters = milliliters > 0 && milliliters < 1;
+      const amount = useMicroliters
+        ? formatQuantity(milliliters * 1000, digits)
+        : formatQuantity(milliliters, digits, minimumDigits);
+      byId(id).textContent = amount;
+      byId(`${id}-unit`).textContent = useMicroliters ? 'µL' : 'mL';
+      if (!useMicroliters) return `${amount}\u00a0mL`;
+
+      const millilitersText = formatQuantity(milliliters, digits + 3);
+      return `${millilitersText}\u00a0mL (${millilitersText} × 1.000 ≈ ${amount}\u00a0µL)`;
+    }
+
+    function displayResult(panel, message = '') {
+      const result = panel.querySelector('.result');
+      const save = result.querySelector('[data-save]');
+      if (save) {
+        save.disabled = Boolean(message) || Boolean(panel.closest('.is-example'));
+        result.querySelector('.history-status').textContent = '';
+      }
+      for (const amount of result.querySelectorAll('.amount')) {
+        amount.classList.toggle('long-value', amount.textContent.length > 7);
+      }
+      for (const notice of result.querySelectorAll('.notice')) {
+        notice.textContent = message;
+        notice.hidden = !message;
+      }
+      for (const content of result.querySelectorAll('.result-data, .work, [data-calculated]')) {
+        content.hidden = Boolean(message);
+      }
+    }
+
+    function showSteps(id, steps) {
+      const items = steps.map((step) => {
+        const item = document.createElement('li');
+        item.textContent = step;
+        return item;
+      });
+      byId(id).replaceChildren(...items);
+    }
+
+    function setupCalculator(calculator, recalculate) {
+      const button = calculator.querySelector('[data-example-button]');
+      const fields = Array.from(calculator.querySelectorAll('input, select'));
+      const exampleValues = fields.map((field) => field.dataset.example ?? field.value);
+      let realValues = null;
+
+      button.addEventListener('click', () => {
+        const enteringExample = realValues === null;
+        const values = enteringExample ? exampleValues : realValues;
+        realValues = enteringExample ? fields.map((field) => field.value) : null;
+        fields.forEach((field, index) => {
+          field.value = values[index];
+          delete field.dataset.visited;
+        });
+        if (enteringExample && calculator.id === 'solution-solid-form') {
+          const unit = byId('solution-solid-unit');
+          unit.value = realValues[fields.indexOf(unit)];
+          if (unit.value === 'moles-per-liter') {
+            byId('solution-solid-concentration').value = '0,1';
+            byId('solution-solid-molar-mass').value = '58,44';
+          }
+        }
+        calculator.classList.toggle('is-example', enteringExample);
+        button.textContent = enteringExample ? 'Sair do exemplo' : 'Carregar exemplo';
+        recalculate();
+      });
+
+      calculator.addEventListener('input', recalculate);
+      calculator.addEventListener('focusout', ({ target }) => {
+        if (target.matches('input[required]') && !target.value.trim()) {
+          target.dataset.visited = 'true';
+          recalculate();
+        }
+      });
+      calculator.addEventListener('submit', (event) => event.preventDefault());
+      recalculate();
+    }
+
+    function readMixtureComposition(percentBId, percentCId, includesC) {
+      const b = readNumber(percentBId, true);
+      const c = includesC ? readNumber(percentCId, true) : null;
+      if (!b || (includesC && !c)) return null;
+
+      const total = b.value + (c?.value ?? 0);
+      if (c && (total > 100 || (b.value === 100 && c.value > 0) || (c.value === 100 && b.value > 0))) {
+        showFieldError(byId(percentCId), 'A soma das porcentagens de B e C não pode ultrapassar 100%.');
+        return null;
+      }
+      return { a: 100 - total, b, c };
+    }
+
+    function renderPrepare(nameA, nameB, nameC) {
+      const volume = readNumber('final-volume');
+      const composition = readMixtureComposition('prepare-percent', 'prepare-percent-c', Boolean(nameC));
+      if (!nameA || !nameB || !volume || !composition) {
+        displayResult(activePanel, 'Preencha os nomes dos solventes, o volume e as porcentagens para calcular.');
+        return;
+      }
+
+      const { a, b, c } = composition;
+      const percentages = [a, b.value, c?.value ?? 0];
+      const amounts = percentages.map((percent) => volume.value * (percent / 100));
+      if (amounts.some((amount, index) => amount === 0 && percentages[index] > 0)) {
+        displayResult(activePanel, 'Um dos volumes está abaixo do limite de cálculo. Confira os valores informados.');
+        return;
+      }
+
+      const amountA = displayVolume('prepare-amount-a', amounts[0]);
+      const amountB = displayVolume('prepare-amount-b', amounts[1]);
+      const fractionB = formatQuantity(b.value / 100, 8);
+      const volumeB = formatQuantity(amounts[1], 10);
+
+      byId('prepare-volume-context').textContent = volume.text;
+      byId('prepare-name-a').textContent = `A · ${nameA}`;
+      byId('prepare-name-b').textContent = `B · ${nameB}`;
+      showSteps('prepare-work-b', [
+        `Fração de B = ${b.text} ÷ 100 ≈ ${fractionB}`,
+        `Volume de B = ${volume.text}\u00a0mL × ${fractionB} ≈ ${amountB}`
+      ]);
+
+      const subtractB = `${volume.text}\u00a0mL − ${volumeB}\u00a0mL`;
+      if (c) {
+        const amountC = displayVolume('prepare-amount-c', amounts[2]);
+        const fractionC = formatQuantity(c.value / 100, 8);
+        const volumeC = formatQuantity(amounts[2], 10);
+        const afterB = formatQuantity(volume.value - amounts[1], 10);
+        byId('prepare-name-c').textContent = `C · ${nameC}`;
+        showSteps('prepare-work-c', [
+          `Fração de C = ${c.text} ÷ 100 ≈ ${fractionC}`,
+          `Volume de C = ${volume.text}\u00a0mL × ${fractionC} ≈ ${amountC}`
+        ]);
+        showSteps('prepare-work-a', [
+          `${subtractB} ≈ ${afterB}\u00a0mL`,
+          `Volume de A = ${afterB}\u00a0mL − ${volumeC}\u00a0mL ≈ ${amountA}`
+        ]);
+      } else {
+        showSteps('prepare-work-a', [`Volume de A = ${subtractB} ≈ ${amountA}`]);
+      }
+      displayResult(activePanel);
+    }
+
+    function renderAdjust(nameA, nameB, nameC) {
+      const volume = readNumber('initial-volume');
+      const composition = readMixtureComposition('initial-percent', 'initial-percent-c', Boolean(nameC));
+      const target = readNumber('target-percent', true);
+      if (!nameA || !nameB || !volume || !composition || !target) {
+        displayResult(activePanel, 'Preencha os nomes dos solventes e os dados da mistura para calcular o ajuste.');
+        return;
+      }
+
+      const { a, b: initial, c } = composition;
+      if (target.value < initial.value) {
+        displayResult(activePanel, 'O alvo é menor que a concentração inicial de B. Adicionar B puro não reduz sua concentração.');
+        return;
+      }
+
+      const alreadyAtTarget = target.value === initial.value;
+      if (!alreadyAtTarget && target.value === 100) {
+        const explanation = c
+          ? 'A mistura contém A ou C, cujos volumes ficam constantes.'
+          : `A mistura contém ${nameA} (solvente A), cujo volume fica constante.`;
+        displayResult(activePanel, `${explanation} Nenhum volume finito de B puro leva a mistura a 100% de B.`);
+        return;
+      }
+
+      const difference = target.value - initial.value;
+      const finalNonB = 100 - target.value;
+      const multiplier = alreadyAtTarget ? 0 : difference / finalNonB;
+      const added = volume.value * multiplier;
+      if (!alreadyAtTarget && added === 0) {
+        displayResult(activePanel, 'O volume a adicionar está abaixo do limite de cálculo. Confira os valores informados.');
+        return;
+      }
+      const finalVolume = volume.value + added;
+      if (!Number.isFinite(finalVolume)) {
+        displayResult(activePanel, 'O volume final excede o limite de cálculo. Confira os valores informados.');
+        return;
+      }
+
+      const amountB = displayVolume('adjust-amount-b', added, 2, alreadyAtTarget ? 0 : 2);
+      const finalDisplay = displayVolume('adjust-final-volume', finalVolume, added > 0 && added < 1 ? 4 : 2, 2);
+
+      byId('adjust-volume-context').textContent = volume.text;
+      byId('adjust-name-b').textContent = `B puro a adicionar · ${nameB}`;
+      const differenceText = formatQuantity(difference, 8);
+      const finalNonBText = formatQuantity(finalNonB, 8);
+      const multiplierText = formatQuantity(multiplier, 8);
+      showSteps('adjust-work-b', alreadyAtTarget
+        ? [`Concentração inicial = alvo = ${initial.text}% v/v.`, 'Volume de B a adicionar = 0\u00a0mL.']
+        : [
+            `Aumento de B em pontos percentuais = ${target.text} − ${initial.text} ≈ ${differenceText}`,
+            `% final dos demais solventes = 100 − ${target.text} ≈ ${finalNonBText}`,
+            `${differenceText} ÷ ${finalNonBText} ≈ ${multiplierText}`,
+            `Volume de B a adicionar = ${volume.text}\u00a0mL × ${multiplierText} ≈ ${amountB}`
+          ]);
+      showSteps('adjust-work-volume', [
+        `Volume final = ${volume.text}\u00a0mL + ${formatQuantity(added, 10)}\u00a0mL ≈ ${finalDisplay}`
+      ]);
+      if (c) {
+        const initialNonB = 100 - initial.value;
+        const fraction = alreadyAtTarget ? 1 : finalNonB / initialNonB;
+        const finalA = formatQuantity(a * fraction, 4);
+        const finalB = formatQuantity(target.value, 4);
+        const finalC = formatQuantity(c.value * fraction, 4);
+        byId('adjust-composition').textContent = `Composição final estimada (% v/v) · A ${finalA}% · B ${finalB}% · C ${finalC}%`;
+        const initialNonBText = formatQuantity(initialNonB, 8);
+        const initialAText = formatQuantity(a, 8);
+        const fractionText = formatQuantity(fraction, 8);
+        const steps = [
+          `% inicial de A e C = 100 − ${initial.text} ≈ ${initialNonBText}`,
+          `% inicial de A = ${initialNonBText} − ${c.text} ≈ ${initialAText}%`
+        ];
+        if (alreadyAtTarget) {
+          steps.push(`Sem adição, A permanece a ${finalA}% v/v e C a ${finalC}% v/v.`);
+        } else {
+          steps.push(
+            `Volume inicial ÷ volume final = ${volume.text} ÷ ${formatQuantity(finalVolume, 10)} ≈ ${fractionText}`,
+            `% final de A = ${initialAText} × ${fractionText} ≈ ${finalA}% v/v`,
+            `% final de C = ${c.text} × ${fractionText} ≈ ${finalC}% v/v`
+          );
+        }
+        showSteps('adjust-work-c', steps);
+      }
+      displayResult(activePanel);
+    }
+
+    function calculate() {
+      const nameA = readName('solvent-a');
+      const nameB = readName('solvent-b');
+      const nameC = byId('solvent-c').value.trim();
+      const includesC = Boolean(nameC);
+      for (const element of solventCElements) element.hidden = !includesC;
+      for (const id of ['prepare-percent-c', 'initial-percent-c']) {
+        const input = byId(id);
+        input.disabled = !includesC;
+        input.required = includesC;
+      }
+      byId('adjust-hint').textContent = includesC
+        ? 'Adicione apenas B puro. Os volumes de A e C ficam constantes. Quando há C na mistura, a adição de B diminui a porcentagem de C.'
+        : 'Adicione apenas B puro. O volume de A fica constante.';
+
+      if (activePanel.id === 'prepare') {
+        renderPrepare(nameA, nameB, nameC);
+      } else {
+        renderAdjust(nameA, nameB, nameC);
+      }
+    }
+
+    function setupTabs(tabs, onSelect) {
+      function activate(index) {
+        tabs.forEach((tab, tabIndex) => {
+          const selected = tabIndex === index;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          byId(tab.getAttribute('aria-controls')).hidden = !selected;
+        });
+        onSelect?.(byId(tabs[index].getAttribute('aria-controls')));
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activate(index));
+        tab.addEventListener('keydown', (event) => {
+          let nextIndex;
+          switch (event.key) {
+            case 'ArrowLeft': nextIndex = (index + tabs.length - 1) % tabs.length; break;
+            case 'ArrowRight': nextIndex = (index + 1) % tabs.length; break;
+            case 'Home': nextIndex = 0; break;
+            case 'End': nextIndex = tabs.length - 1; break;
+            default: return;
+          }
+          event.preventDefault();
+          activate(nextIndex);
+          tabs[nextIndex].focus();
+        });
+      });
+    }
+
+    function setupOutputTabs(result) {
+      const titleId = result.getAttribute('aria-labelledby');
+      const tablist = document.createElement('div');
+      tablist.className = 'output-tabs';
+      tablist.setAttribute('role', 'tablist');
+      tablist.setAttribute('aria-label', 'Exibição da saída');
+
+      const views = [
+        { id: 'results', label: 'Resultados', panel: result.querySelector('.result-summary') },
+        { id: 'calculations', label: 'Cálculos', panel: result.querySelector('.calculation-body') }
+      ];
+      const outputTabs = views.map(({ id, label, panel }) => {
+        const selected = id === 'results';
+        panel.id = `${titleId}-${id}`;
+        panel.setAttribute('role', 'tabpanel');
+        panel.tabIndex = 0;
+        panel.hidden = !selected;
+
+        const button = document.createElement('button');
+        button.id = `${panel.id}-tab`;
+        button.type = 'button';
+        button.textContent = label;
+        button.tabIndex = selected ? 0 : -1;
+        button.setAttribute('role', 'tab');
+        button.setAttribute('aria-selected', String(selected));
+        button.setAttribute('aria-controls', panel.id);
+        panel.setAttribute('aria-labelledby', button.id);
+        tablist.append(button);
+        return button;
+      });
+      result.prepend(tablist);
+      setupTabs(outputTabs);
+    }
+
+    document.querySelectorAll('.result').forEach(setupOutputTabs);
+    setupTabs(mixtureTabs, (panel) => {
+      activePanel = panel;
+      calculate();
+    });
+
+    setupCalculator(form, calculate);
+
+    {
+      const liquidForm = byId('solution-liquid-form');
+      const solidForm = byId('solution-solid-form');
+      const solidConcentrationUnit = byId('solution-solid-unit');
+      const molarMassField = byId('solution-solid-molar-mass-field');
+      const molarMassInput = byId('solution-solid-molar-mass');
+
+      const solidUnits = {
+        'mass-percent': {
+          concentrationUnit: '% m/v',
+          massUnit: 'g',
+          volumeDivisor: 100,
+          formula: 'concentração (% m/v) × volume final (mL) ÷ 100',
+          explanation: 'Cada 1% m/v corresponde a 1 g de soluto em 100 mL de solução. Ajuste essa proporção ao volume final desejado.'
+        },
+        'milligrams-per-milliliter': {
+          concentrationUnit: 'mg/mL',
+          massUnit: 'mg',
+          volumeDivisor: 1,
+          formula: 'concentração (mg/mL) × volume final (mL)',
+          explanation: 'Multiplique os miligramas por mililitro pelo volume final em mililitros para obter a massa em miligramas.'
+        },
+        'grams-per-liter': {
+          concentrationUnit: 'g/L',
+          massUnit: 'g',
+          volumeDivisor: 1000,
+          formula: 'concentração (g/L) × volume final (L)',
+          explanation: 'Divida o volume em mL por 1.000 para convertê-lo em litros. Multiplique pela concentração em g/L para obter a massa em gramas.'
+        },
+        'moles-per-liter': {
+          concentrationUnit: 'M',
+          massUnit: 'g',
+          volumeDivisor: 1000,
+          formula: 'concentração (mol/L) × volume final (L) × massa molar (g/mol)',
+          explanation: '1 M equivale a 1 mol/L. Divida os mL por 1.000 para obter litros. Multiplique pela concentração para encontrar a quantidade em mol e pela massa molar para convertê-la em gramas.'
+        }
+      };
+
+      function calculateLiquidSolution() {
+        const volume = readQuantity('solution-liquid-volume');
+        const concentration = readQuantity('solution-liquid-concentration', {
+          inclusive: true,
+          max: 100,
+          minMessage: 'Use uma concentração entre 0 e 100% v/v.',
+          maxMessage: 'Use uma concentração entre 0 e 100% v/v.'
+        });
+        if (!volume || !concentration) {
+          displayResult(liquidForm, 'Preencha o volume final e a concentração para calcular.');
+          return;
+        }
+
+        const fraction = concentration.value / 100;
+        const solute = volume.value * fraction;
+        if (solute === 0 && concentration.value > 0) {
+          displayResult(liquidForm, 'O volume de soluto está abaixo do limite de cálculo. Confira os valores informados.');
+          return;
+        }
+
+        const displayedSolute = displayVolume('solution-liquid-amount', solute);
+        byId('solution-liquid-context').textContent = `Volume final da solução · ${volume.text}\u00a0mL`;
+        const fractionText = formatQuantity(fraction, 8);
+        const usesMicroliters = solute > 0 && solute < 1;
+        const soluteMl = formatQuantity(solute, 8);
+        const steps = [
+          `Fração em volume = ${concentration.text} ÷ 100 ≈ ${fractionText}`,
+          `Volume do soluto = ${volume.text}\u00a0mL × ${fractionText} ≈ ${usesMicroliters ? `${soluteMl}\u00a0mL` : displayedSolute}`
+        ];
+        if (usesMicroliters) {
+          steps.push(`Volume em µL = ${soluteMl} × 1.000 ≈ ${formatQuantity(solute * 1000, 4)}\u00a0µL`);
+        }
+        showSteps('solution-liquid-work', steps);
+        const instruction = byId('solution-liquid-instruction');
+        if (concentration.value === 0) {
+          instruction.textContent = `Use somente o solvente até atingir ${volume.text}\u00a0mL.`;
+        } else if (concentration.value === 100) {
+          instruction.textContent = `Use somente o soluto líquido até atingir ${volume.text}\u00a0mL.`;
+        } else {
+          instruction.textContent = `Após medir o soluto, complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
+        }
+        displayResult(liquidForm);
+      }
+
+      function calculateSolidSolution() {
+        const unit = solidUnits[solidConcentrationUnit.value];
+        const usesMolarMass = solidConcentrationUnit.value === 'moles-per-liter';
+        molarMassField.hidden = !usesMolarMass;
+        molarMassInput.disabled = !usesMolarMass;
+        molarMassInput.required = usesMolarMass;
+        byId('solution-solid-concentration-label').textContent = `Concentração desejada (${unit.concentrationUnit})`;
+        byId('solution-solid-method-text').textContent = unit.explanation;
+        byId('solution-solid-method-mass').textContent = `Massa (${unit.massUnit})`;
+        byId('solution-solid-method-formula').textContent = unit.formula;
+
+        const volume = readQuantity('solution-solid-volume');
+        const concentration = readQuantity('solution-solid-concentration', { inclusive: true });
+        const molarMass = usesMolarMass ? readQuantity('solution-solid-molar-mass') : null;
+        if (!volume || !concentration || (usesMolarMass && !molarMass)) {
+          displayResult(solidForm, 'Preencha os dados do preparo para calcular a massa de soluto.');
+          return;
+        }
+
+        const scaledVolume = volume.value / unit.volumeDivisor;
+        const concentrationTimesVolume = concentration.value * scaledVolume;
+        const mass = concentrationTimesVolume * (molarMass?.value ?? 1);
+        if (mass === 0 && concentration.value > 0) {
+          displayResult(solidForm, 'A massa está abaixo do limite de cálculo. Confira os valores informados.');
+          return;
+        }
+        if (!Number.isFinite(mass)) {
+          displayResult(solidForm, 'A massa excede o limite de cálculo. Confira os valores informados.');
+          return;
+        }
+
+        const amount = formatQuantity(mass, 4);
+        byId('solution-solid-context').textContent = `Volume final da solução · ${volume.text}\u00a0mL`;
+        byId('solution-solid-amount').textContent = amount;
+        byId('solution-solid-mass-unit').textContent = unit.massUnit;
+        const steps = [];
+        let volumeTerm = `${volume.text}\u00a0mL`;
+        let concentrationTerm = `${concentration.text}\u00a0${unit.concentrationUnit}`;
+        if (unit.volumeDivisor === 100) {
+          volumeTerm = formatQuantity(scaledVolume, 8);
+          steps.push(`Porções de 100\u00a0mL = ${volume.text}\u00a0mL ÷ 100\u00a0mL ≈ ${volumeTerm}`);
+          concentrationTerm = `${concentration.text}\u00a0g por porção`;
+        } else if (unit.volumeDivisor === 1000) {
+          volumeTerm = `${formatQuantity(scaledVolume, 8)}\u00a0L`;
+          steps.push(`Volume em litros = ${volume.text}\u00a0mL ÷ 1.000 ≈ ${volumeTerm}`);
+          if (molarMass) concentrationTerm = `${concentration.text}\u00a0mol/L`;
+        }
+
+        if (molarMass) {
+          const molesText = formatQuantity(concentrationTimesVolume, 8);
+          steps.push(
+            `Quantidade de soluto = ${concentrationTerm} × ${volumeTerm} ≈ ${molesText}\u00a0mol`,
+            `Massa = ${molesText}\u00a0mol × ${molarMass.text}\u00a0g/mol ≈ ${amount}\u00a0g`
+          );
+        } else {
+          steps.push(`Massa = ${concentrationTerm} × ${volumeTerm} ≈ ${amount}\u00a0${unit.massUnit}`);
+        }
+        showSteps('solution-solid-work', steps);
+        byId('solution-solid-instruction').textContent = concentration.value === 0
+          ? `Use somente o solvente até atingir ${volume.text}\u00a0mL.`
+          : `Dissolva o soluto e complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
+        displayResult(solidForm);
+      }
+
+      setupCalculator(liquidForm, calculateLiquidSolution);
+      setupCalculator(solidForm, calculateSolidSolution);
+    }
+
+    {
+      const yieldForm = byId('yield-form');
+      const basis = byId('yield-basis');
+
+      function calculateYield() {
+        const initial = readQuantity('yield-initial');
+        const tare = readQuantity('yield-tare', { inclusive: true });
+        const gross = readQuantity('yield-gross', { inclusive: true });
+        if (!initial || !tare || !gross) {
+          displayResult(yieldForm, 'Preencha as pesagens para calcular o rendimento.');
+          return;
+        }
+
+        if (gross.value < tare.value) {
+          showFieldError(byId('yield-gross'), 'A massa do recipiente com o produto deve ser igual ou maior que a do recipiente vazio.');
+          displayResult(yieldForm, 'Confira a massa do recipiente com o produto.');
+          return;
+        }
+
+        const net = gross.value - tare.value;
+        const fraction = net / initial.value;
+        const percent = fraction * 100;
+        if (net > 0 && percent === 0) {
+          displayResult(yieldForm, 'O rendimento está abaixo do limite de cálculo. Confira as pesagens.');
+          return;
+        }
+        if (!Number.isFinite(percent)) {
+          displayResult(yieldForm, 'O rendimento excede o limite de cálculo. Confira as pesagens.');
+          return;
+        }
+
+        const netText = formatQuantity(net, 4);
+        const calculatedNetText = formatQuantity(net, 8);
+        const fractionText = formatQuantity(fraction, 8);
+        const percentText = formatQuantity(percent);
+        const difference = `${gross.text}\u00a0g − ${tare.text}\u00a0g`;
+        byId('yield-net').textContent = netText;
+        byId('yield-percent').textContent = percentText;
+        byId('yield-result-basis').textContent = `Base · ${basis.selectedOptions[0].textContent.toLowerCase()}`;
+        showSteps('yield-work-net', [
+          `Massa líquida = ${difference} ≈ ${netText}\u00a0g`
+        ]);
+        showSteps('yield-work-percent', [
+          `Fração recuperada = ${calculatedNetText}\u00a0g ÷ ${initial.text}\u00a0g ≈ ${fractionText}`,
+          `Rendimento = ${fractionText} × 100 ≈ ${percentText}\u00a0%`
+        ]);
+        displayResult(yieldForm);
+      }
+
+      setupCalculator(yieldForm, calculateYield);
+    }
+
+    {
+      const rfForm = byId('rf-form');
+
+      function calculateRf() {
+        const spot = readQuantity('rf-spot', { inclusive: true });
+        const front = readQuantity('rf-front');
+        if (!spot || !front) {
+          displayResult(rfForm, 'Preencha as duas distâncias para calcular o Rf.');
+          return;
+        }
+
+        if (spot.value > front.value) {
+          showFieldError(byId('rf-spot'), 'A distância da mancha deve ser igual ou menor que a distância da frente do solvente.');
+          displayResult(rfForm, 'Confira a distância da mancha.');
+          return;
+        }
+
+        const unit = byId('rf-unit').value;
+        const ratio = spot.value / front.value;
+        if (spot.value > 0 && ratio === 0) {
+          displayResult(rfForm, 'O Rf está abaixo do limite de cálculo. Confira as distâncias.');
+          return;
+        }
+
+        const result = formatQuantity(ratio, 3);
+        byId('rf-value').textContent = result;
+        showSteps('rf-work', [
+          `Rf = ${spot.text}\u00a0${unit} ÷ ${front.text}\u00a0${unit}`,
+          `Como as distâncias estão em ${unit}, as unidades se cancelam. Rf = ${spot.text} ÷ ${front.text}`,
+          `Rf ≈ ${result}`
+        ]);
+        displayResult(rfForm);
+      }
+
+      setupCalculator(rfForm, calculateRf);
+    }
+
+    // BEGIN HISTORY DATA
+    const { historyKey, historyLimit, backupFormat } = appConfig;
+    const commonSolvents = ['solvent-a', 'solvent-b', 'solvent-c'];
+    const recordTypes = new Map([
+      ['prepare', ['Mistura · Preparo do zero', ...commonSolvents, 'final-volume', 'prepare-percent']],
+      ['adjust', ['Mistura · Ajuste', ...commonSolvents, 'initial-volume', 'initial-percent', 'target-percent']],
+      ['solution-liquid-form', ['Solução com soluto líquido', 'solution-liquid-volume', 'solution-liquid-concentration']],
+      ['solution-solid-form', ['Solução com soluto sólido', 'solution-solid-unit', 'solution-solid-volume', 'solution-solid-concentration']],
+      ['yield-form', ['Rendimento da extração', 'yield-basis', 'yield-initial', 'yield-tare', 'yield-gross']],
+      ['rf-form', ['Fator de retenção (Rf)', 'rf-unit', 'rf-spot', 'rf-front']]
+    ]);
+
+    function recordFields(type, inputs) {
+      const [, ...fields] = recordTypes.get(type);
+      if (fields.includes('solvent-c') && inputs['solvent-c']?.trim()) {
+        fields.push(type === 'prepare' ? 'prepare-percent-c' : 'initial-percent-c');
+      }
+      if (type === 'solution-solid-form' && inputs['solution-solid-unit'] === 'moles-per-liter') {
+        fields.push('solution-solid-molar-mass');
+      }
+      return fields;
+    }
+
+    function validInputs(type, inputs) {
+      if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return false;
+      // As opções válidas vêm dos próprios campos de seleção da página.
+      const choices = id => {
+        const field = document.getElementById(id);
+        return field?.tagName === 'SELECT' ? Array.from(field.options, option => option.value) : null;
+      };
+      if (commonSolvents.some(id => id in inputs && typeof inputs[id] !== 'string')) return false;
+      const fields = recordFields(type, inputs);
+      if (Object.keys(inputs).length !== fields.length) return false;
+      const numbers = {};
+      for (const id of fields) {
+        const raw = inputs[id];
+        if (typeof raw !== 'string' || raw.length > 256 || /[\r\n]/.test(raw)) return false;
+        if (commonSolvents.includes(id)) {
+          if (id !== 'solvent-c' && !raw.trim()) return false;
+        } else if (choices(id)) {
+          if (!choices(id).includes(raw)) return false;
+        } else {
+          const n = Number(raw.replace(',', '.'));
+          if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw.trim()) || !Number.isFinite(n) || n < 0) return false;
+          if (n === 0 && (/[1-9]/.test(raw) || /volume|molar-mass|yield-initial|rf-front/.test(id))) return false;
+          if ((id.includes('percent') || id === 'solution-liquid-concentration') && n > 100) return false;
+          numbers[id] = n;
+        }
+      }
+      const b = numbers['initial-percent'] ?? numbers['prepare-percent'];
+      const c = numbers['initial-percent-c'] ?? numbers['prepare-percent-c'] ?? 0;
+      if (b + c > 100 || (b === 100 && c > 0) || (c === 100 && b > 0)) return false;
+      const target = numbers['target-percent'];
+      if (target < b || (target === 100 && b !== 100)) return false;
+      if (numbers['yield-gross'] < numbers['yield-tare'] || numbers['rf-spot'] > numbers['rf-front']) return false;
+      return true;
+    }
+
+    function checkRecords(records) {
+      if (!Array.isArray(records)) throw new Error('Formato de histórico inválido.');
+      if (records.length > historyLimit) throw new Error(`O histórico comporta até ${historyLimit} registros. Exporte uma cópia e libere espaço antes de continuar.`);
+      const seen = new Set();
+      const lines = list => Array.isArray(list) && list.length > 0 && list.length <= 80 &&
+        list.every(s => typeof s === 'string' && s.trim() && s.length <= 4096);
+      for (const r of records) {
+        if (!r || typeof r.id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.id) ||
+            seen.has(r.id) || typeof r.date !== 'string' || !Number.isFinite(Date.parse(r.date)) ||
+            new Date(r.date).toISOString() !== r.date || !recordTypes.has(r.type) ||
+            typeof r.name !== 'string' || r.name.length > appConfig.nameMaxLength ||
+            typeof r.note !== 'string' || r.note.length > appConfig.noteMaxLength ||
+            typeof r.version !== 'string' || !r.version.trim() || r.version.length > appConfig.versionMaxLength ||
+            !Number.isInteger(r.formula) || r.formula < 1 || r.formula > appConfig.formulaVersion ||
+            !validInputs(r.type, r.inputs) ||
+            !lines(r.summary) || !lines(r.steps)) {
+          throw new Error(`Há um registro inválido ou gravado por uma versão mais nova que a ${appConfig.version}.`);
+        }
+        seen.add(r.id);
+      }
+      return records;
+    }
+
+    function parseBackup(source) {
+      let backup;
+      try { backup = JSON.parse(source); }
+      catch { throw new Error('O conteúdo não é um arquivo JSON válido.'); }
+      if (backup?.format !== backupFormat) throw new Error('Escolha uma cópia JSON exportada pela calculadora.');
+      return checkRecords(backup.records);
+    }
+
+    function readRawHistory() {
+      try { return localStorage.getItem(historyKey); }
+      catch { throw new Error('O navegador bloqueou o armazenamento local. Verifique as permissões deste site.'); }
+    }
+
+    // Dados ilegíveis nunca são apagados aqui: o erro leva o conteúdo bruto para a tela de recuperação.
+    function readRecords() {
+      const source = readRawHistory();
+      if (source === null) return [];
+      try { return parseBackup(source); }
+      catch {
+        let readable = true;
+        try { JSON.parse(source); } catch { readable = false; }
+        const problem = readable
+          ? `O histórico salvo neste navegador não é compatível com a ${appConfig.version}. Ele pode ter sido gravado por uma versão mais nova da calculadora.`
+          : 'O histórico salvo neste navegador está danificado e não pode ser lido.';
+        const error = new Error(problem + ' Abra o histórico para baixar uma cópia dos dados e reiniciá-lo.');
+        error.problem = problem;
+        error.raw = source;
+        throw error;
+      }
+    }
+
+    function resetHistory(expectedRaw) {
+      if (readRawHistory() !== expectedRaw) throw new Error('O histórico mudou em outra aba. Confira os registros antes de reiniciar.');
+      try { localStorage.removeItem(historyKey); }
+      catch { throw new Error('Não foi possível reiniciar o histórico. Verifique as permissões do navegador.'); }
+    }
+
+    function serializeRecords(records) {
+      return JSON.stringify({ format: backupFormat, records: checkRecords(records) });
+    }
+
+    function writeRecords(records) {
+      const source = serializeRecords(records);
+      try {
+        if (records.length) localStorage.setItem(historyKey, source);
+        else localStorage.removeItem(historyKey);
+      } catch {
+        throw new Error('Não foi possível gravar o histórico. Verifique o espaço disponível e as permissões do navegador.');
+      }
+    }
+
+    function mergeRecords(current, incoming) {
+      const existing = new Set(current.map(r => r.id));
+      const merged = [...current];
+      for (const record of incoming) {
+        if (existing.has(record.id)) continue;
+        existing.add(record.id);
+        merged.push(record);
+      }
+      return checkRecords(merged);
+    }
+    // END HISTORY DATA
+
+    const historyDialog = byId('history-dialog');
+    const historyStatus = byId('history-status');
+    const historyList = byId('history-list');
+    const historyRecovery = byId('history-recovery');
+    let unreadableHistory = null;
+    byId('app-version').textContent = appConfig.version;
+    byId('record-name').maxLength = appConfig.nameMaxLength;
+    byId('record-note').maxLength = appConfig.noteMaxLength;
+
+    function downloadFile(content, name, type) {
+      const link = make('a');
+      link.href = URL.createObjectURL(new Blob([content], { type }));
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+    const today = () => new Date().toISOString().slice(0, 10);
+    const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+    function make(tag, text, className) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text) element.textContent = text;
+      return element;
+    }
+
+    function actionButton(label, handler, style = '') {
+      const button = make('button', label, 'example-button ' + style);
+      button.type = 'button';
+      button.addEventListener('click', handler);
+      return button;
+    }
+
+    function ask(title, text, confirmLabel, action, record) {
+      byId('dialog-title').textContent = title;
+      byId('dialog-text').textContent = text;
+      byId('dialog-confirm').textContent = confirmLabel;
+      byId('dialog-error').textContent = '';
+      byId('history-fields').hidden = !record;
+      byId('record-name').value = record?.name || '';
+      byId('record-note').value = record?.note || '';
+      byId('history-action').onsubmit = event => {
+        event.preventDefault();
+        try {
+          action({ name: byId('record-name').value.trim(), note: byId('record-note').value.trim() });
+          historyDialog.close();
+        } catch (error) {
+          byId('dialog-error').textContent = error.message;
+        }
+      };
+      historyDialog.showModal();
+      byId(record ? 'record-name' : 'dialog-cancel').focus();
+    }
+    byId('dialog-cancel').onclick = () => historyDialog.close();
+    historyDialog.onclose = () => {
+      byId('history-action').reset();
+      byId('history-action').onsubmit = null;
+    };
+
+    // Remova apenas as partes inativas da resolução, independentemente da guia aberta.
+    function captureRecord(panel) {
+      const type = panel.id;
+      const inputs = {};
+      for (const id of recordTypes.get(type).slice(1)) inputs[id] = byId(id).value;
+      for (const id of recordFields(type, inputs)) inputs[id] = byId(id).value;
+      const copy = panel.querySelector('.result').cloneNode(true);
+      copy.querySelectorAll('[data-solvent-c][hidden], [data-calculated][hidden]').forEach(el => el.remove());
+      const text = el => el.textContent.trim().replace(/\s+/g, ' ');
+      const summary = Array.from(copy.querySelectorAll('.result-data .metric, .result-data .result-context'), el =>
+        el.matches('.metric') ? text(el.querySelector('dt')) + ' · ' + text(el.querySelector('dd')) : text(el));
+      const steps = Array.from(copy.querySelectorAll('.formulas p, .work h3, .work li, .calculation-explanation p'), text);
+      return { type, inputs, summary, steps, version: appConfig.version, formula: appConfig.formulaVersion };
+    }
+
+    function newRecordId() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      return Array.from(bytes, (b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function addSaveArea(type) {
+      const panel = byId(type);
+      const area = make('div', '', 'save-area');
+      const actions = make('div', '', 'history-actions');
+      const status = make('p', '', 'history-status');
+      status.setAttribute('role', 'status');
+      const link = make('a', 'Ver histórico');
+      link.href = '#historico';
+      const save = actionButton('Salvar no histórico', () => {
+        if (panel.closest('.is-example') || panel.querySelector('.result-data').hidden || panel.hidden) return;
+        const record = captureRecord(panel);
+        ask('Salvar no histórico', 'Este cálculo ficará disponível para quem usar este perfil do navegador.', 'Salvar', metadata => {
+          const records = readRecords();
+          records.unshift({ ...record, ...metadata, date: new Date().toISOString(), id: newRecordId() });
+          writeRecords(records);
+          save.disabled = true;
+          status.textContent = 'Cálculo salvo neste navegador.';
+        }, record);
+      });
+      save.dataset.save = '';
+      save.disabled = true;
+      actions.append(save, link);
+      area.append(actions, status);
+      panel.querySelector('.result').append(area);
+    }
+    recordTypes.forEach((_, type) => addSaveArea(type));
+
+    function restoreRecord(record) {
+      const panel = byId(record.type);
+      const calculator = panel.closest('form');
+      if (calculator.classList.contains('is-example')) calculator.querySelector('[data-example-button]').click();
+      if (calculator === form) byId('tab-' + record.type).click();
+      const fields = panel.querySelectorAll('input, select');
+      for (const field of fields) {
+        delete field.dataset.visited;
+        field.value = record.inputs[field.id] ?? '';
+      }
+      if (calculator === form) {
+        for (const id of commonSolvents) {
+          byId(id).value = record.inputs[id];
+          delete byId(id).dataset.visited;
+        }
+      }
+      calculator.dispatchEvent(new Event('input', { bubbles: true }));
+      panel.querySelector('.output-tabs button').click();
+      window.location.hash = panel.closest('[data-screen]').dataset.screen;
+    }
+
+    function requestRestore(record) {
+      const panel = byId(record.type);
+      const calculator = panel.closest('form');
+      const hasDraft = calculator.classList.contains('is-example') ||
+        [...panel.querySelectorAll('input'), ...calculator.querySelectorAll('.solvents input')].some(input => input.value);
+      if (!hasDraft) return restoreRecord(record);
+      ask('Reutilizar cálculo?', 'Os dados atuais desta calculadora serão substituídos. Os registros salvos serão mantidos.', 'Reutilizar', () => restoreRecord(record));
+    }
+
+    function savedDetails(record) {
+      const details = make('details');
+      details.append(make('summary', 'Ver cálculo'));
+      details.addEventListener('toggle', () => {
+        if (!details.open || details.childElementCount > 1) return;
+        const body = make('div', '', 'saved-work');
+        body.append(make('h3', 'Dados informados'));
+        for (const id of recordFields(record.type, record.inputs)) {
+          const field = byId(id);
+          const raw = record.inputs[id];
+          if (!raw.trim()) continue;
+          const value = field.options ? Array.from(field.options).find(o => o.value === raw).textContent : raw;
+          const label = id === 'solution-solid-concentration' ? 'Concentração desejada' : field.labels[0].textContent;
+          body.append(make('p', label + ' · ' + value));
+        }
+        body.append(make('h3', 'Fórmulas e resolução'));
+        for (const step of record.steps) body.append(make('p', step));
+        body.append(make('p', record.version + ' · Versão do cálculo ' + record.formula, 'meta'));
+        details.append(body);
+      });
+      return details;
+    }
+
+    function changeRecord(record, metadata) {
+      const records = readRecords();
+      const index = records.findIndex(item => item.id === record.id);
+      if (index < 0 || JSON.stringify(records[index]) !== JSON.stringify(record)) {
+        throw new Error('Este registro mudou em outra aba. Feche a janela e confira o histórico.');
+      }
+      if (metadata) Object.assign(records[index], metadata);
+      else records.splice(index, 1);
+      writeRecords(records);
+      renderHistory(metadata ? 'Identificação atualizada.' : 'Registro excluído.');
+      const next = historyList.children[Math.min(index, records.length - 1)];
+      (next?.querySelector('summary') || byId('history-import')).focus();
+    }
+
+    function historyEntry(record) {
+      const card = make('article', '', 'card history-entry');
+      const title = recordTypes.get(record.type)[0];
+      const stamp = dateFormat.format(new Date(record.date));
+      card.append(make('p', record.name ? title + ' · ' + stamp : stamp, 'meta'),
+        make('h2', record.name || title));
+      for (const line of record.summary) card.append(make('p', line, 'saved-summary'));
+      if (record.note) card.append(make('p', record.note, 'saved-note'));
+      const actions = make('div', '', 'history-actions');
+      actions.append(
+        actionButton('Reutilizar', () => requestRestore(record), 'primary'),
+        actionButton('Editar identificação', () => ask('Editar identificação', title + ' · ' + stamp,
+          'Salvar', metadata => changeRecord(record, metadata), record)),
+        actionButton('Excluir', () => ask('Excluir registro?', (record.name || title) + ' · ' + stamp +
+          '. Esta ação não pode ser desfeita.', 'Excluir', () => changeRecord(record)), 'subtle')
+      );
+      card.append(savedDetails(record), actions);
+      return card;
+    }
+
+    function renderHistory(message = '') {
+      historyList.replaceChildren();
+      historyStatus.textContent = message;
+      byId('history-export').disabled = byId('history-clear').disabled = true;
+      byId('history-count').textContent = '';
+      historyRecovery.hidden = true;
+      unreadableHistory = null;
+      try {
+        const records = readRecords().sort((a, b) => b.date.localeCompare(a.date));
+        byId('history-count').textContent = records.length + (records.length === 1 ? ' registro' : ' registros') + ' de ' + historyLimit;
+        if (!records.length) {
+          historyList.append(make('p', 'Nenhum cálculo salvo. Em uma calculadora, preencha seus dados e selecione “Salvar no histórico”.', 'history-empty'));
+          return;
+        }
+        byId('history-export').disabled = byId('history-clear').disabled = false;
+        if (records.length >= Math.ceil(historyLimit * appConfig.historyWarningRatio)) historyStatus.textContent += ' O histórico está quase cheio. Exporte uma cópia para conservar seus registros.';
+        historyList.append(...records.map(historyEntry));
+      } catch (error) {
+        historyStatus.textContent = error.problem || error.message;
+        if ('raw' in error) {
+          unreadableHistory = error.raw;
+          byId('history-reset').disabled = true;
+          historyRecovery.hidden = false;
+        }
+      }
+    }
+
+    byId('history-raw').onclick = () => {
+      if (unreadableHistory === null) return;
+      downloadFile(unreadableHistory, 'labnano-historico-bruto-' + today() + '.txt', 'text/plain');
+      byId('history-reset').disabled = false;
+      historyStatus.textContent = 'Download dos dados brutos solicitado. Guarde o arquivo antes de reiniciar o histórico.';
+    };
+
+    byId('history-reset').onclick = () => {
+      const expected = unreadableHistory;
+      if (expected === null) return;
+      ask('Reiniciar histórico?', 'Os dados ilegíveis serão apagados deste navegador. Use o arquivo baixado se precisar recuperá-los.', 'Reiniciar', () => {
+        resetHistory(expected);
+        renderHistory('Histórico reiniciado. Os próximos cálculos serão salvos normalmente.');
+      });
+    };
+
+    byId('history-clear').onclick = () => {
+      try {
+        const before = serializeRecords(readRecords());
+        ask('Limpar histórico?', 'Todos os cálculos salvos neste navegador serão excluídos. Exporte uma cópia se quiser recuperá-los depois.', 'Excluir todos', () => {
+          if (serializeRecords(readRecords()) !== before) throw new Error('O histórico mudou em outra aba. Confira os registros antes de excluir.');
+          writeRecords([]);
+          renderHistory('Histórico limpo.');
+        });
+      } catch (error) { historyStatus.textContent = error.message; }
+    };
+
+    byId('history-export').onclick = () => {
+      try {
+        downloadFile(serializeRecords(readRecords()), 'labnano-historico-' + today() + '.json', 'application/json');
+        historyStatus.textContent = 'Download solicitado. Guarde o arquivo em um local seguro.';
+      } catch (error) { historyStatus.textContent = error.message; }
+    };
+
+    byId('history-import').onclick = () => byId('history-file').click();
+    byId('history-file').onchange = async event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        if (file.size > appConfig.importMaxMegabytes * 1024 * 1024) throw new Error(`O arquivo ultrapassa o limite de ${appConfig.importMaxMegabytes} MB.`);
+        const incoming = parseBackup(await file.text());
+        const current = readRecords();
+        const count = mergeRecords(current, incoming).length - current.length;
+        if (!count) {
+          historyStatus.textContent = 'A cópia não contém registros novos.';
+          return;
+        }
+        ask('Importar histórico?', 'Novos registros na cópia: ' + count + '. Os registros já presentes serão mantidos. Importe apenas arquivos de confiança.', 'Importar', () => {
+          const latest = readRecords();
+          const merged = mergeRecords(latest, incoming);
+          writeRecords(merged);
+          renderHistory('Registros importados: ' + (merged.length - latest.length) + '.');
+        });
+      } catch (error) { historyStatus.textContent = 'Importação cancelada. ' + error.message; }
+    };
+    window.addEventListener('storage', event => {
+      if ((event.key === historyKey || event.key === null) && !byId('screen-history').hidden) renderHistory('Histórico atualizado em outra aba.');
+    });
+    window.addEventListener('hashchange', () => historyDialog.close());
+
+    const screens = new Map(Array.from(document.querySelectorAll('[data-screen]'), (element) => [element.dataset.screen, element]));
+    const breadcrumbs = document.querySelector('.breadcrumbs');
+    const toolLinks = document.querySelectorAll('.tool-nav a');
+
+    function navigate(focusHeading = false) {
+      const requestedScreen = window.location.hash.slice(1);
+      const screen = screens.get(requestedScreen) || screens.get('inicio');
+      const route = screen.dataset.screen;
+      const heading = byId(screen.getAttribute('aria-labelledby'));
+      if (route === 'historico') renderHistory();
+
+      for (const candidate of screens.values()) candidate.hidden = candidate !== screen;
+      breadcrumbs.hidden = route === 'inicio';
+      byId('breadcrumb-solutions').hidden = !route.startsWith('solucoes/');
+      byId('breadcrumb-current').textContent = heading.textContent;
+      document.title = `${heading.textContent} | LabNano`;
+      const toolRoute = route.split('/')[0];
+      for (const link of toolLinks) {
+        if (link.hash === `#${toolRoute}`) {
+          link.setAttribute('aria-current', toolRoute === route ? 'page' : 'true');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+
+      if (focusHeading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+    }
+
+    window.addEventListener('hashchange', () => navigate(true));
+    navigate();
+  </script>
+</body>
+</html>
