@@ -451,7 +451,7 @@
       .tabs button { padding-inline: .25rem; }
       .output-tabs button { flex: 1; padding-inline: .35rem; }
     }
-    /* ===== Visual Beta 1.5 ===== */
+    /* ===== Visual Beta 1.5.1 ===== */
     :root {
       --page: #F1F4F7;
       --white: #FFFFFF;
@@ -611,7 +611,7 @@
       <nav class="tool-nav" aria-label="Ferramentas da calculadora">
         <ul>
           <li><a href="#inicio" aria-current="page">Início</a></li>
-          <li><a href="#misturas">Misturas de solventes</a></li>
+          <li><a href="#misturas">Mistura de solventes</a></li>
           <li><a href="#solucoes">Preparo de soluções</a></li>
           <li><a href="#rendimento">Rendimento</a></li>
           <li><a href="#rf">Fator de retenção (Rf)</a></li>
@@ -635,7 +635,7 @@
           <nav class="menu-grid" aria-label="Calculadoras">
             <a class="menu-card" href="#misturas">
               <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 3h8M9 3v7l-5.5 8.5A1.6 1.6 0 0 0 5 21h14a1.6 1.6 0 0 0 1.5-2.5L15 10V3M7 15h10"/><path d="M11 18h.01m3-1h.01"/></svg></span>
-              <span class="menu-title">Misturas de solventes</span>
+              <span class="menu-title">Mistura de solventes</span>
               <span class="menu-description">Prepare ou ajuste a fase móvel para CCD ou cromatografia em coluna.</span>
             </a>
             <a class="menu-card" href="#solucoes">
@@ -687,7 +687,7 @@
 
         <section class="screen" id="screen-mixtures" data-screen="misturas" aria-labelledby="mixtures-heading" hidden>
           <div class="intro">
-            <h1 id="mixtures-heading">Misturas de solventes</h1>
+            <h1 id="mixtures-heading">Mistura de solventes</h1>
             <p>Prepare ou ajuste misturas para cromatografia em camada delgada (CCD) e em coluna.</p>
           </div>
 
@@ -739,7 +739,7 @@
               </section>
               <section class="card result" aria-labelledby="prepare-result-title">
                 <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
-                  <h2 id="prepare-result-title">Volumes para medir</h2>
+                  <h2 id="prepare-result-title">Volumes</h2>
                   <p class="demo-label">Exemplo de demonstração</p>
                   <p class="notice" hidden></p>
                   <div class="result-data" hidden>
@@ -875,14 +875,14 @@
         <section class="screen" id="screen-solutions" data-screen="solucoes" aria-labelledby="solutions-heading" hidden>
           <div class="intro">
             <h1 id="solutions-heading">Preparo de soluções</h1>
-            <p>Escolha o tipo de soluto para calcular quanto medir ou pesar.</p>
+            <p>Escolha o tipo de soluto para calcular o volume ou a massa necessários.</p>
           </div>
 
           <nav class="menu-grid" aria-label="Tipo de soluto">
             <a class="menu-card" href="#solucoes/liquido">
               <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3c-2 4-6 8-6 12a6 6 0 0 0 12 0c0-4-4-8-6-12Z"/><path d="M9 16a3 3 0 0 0 3 3"/></svg></span>
               <strong class="menu-title">Soluto líquido</strong>
-              <span class="menu-description">Calcule o volume a medir para uma concentração em % v/v.</span>
+              <span class="menu-description">Calcule o volume de soluto necessário para uma concentração em % v/v.</span>
             </a>
             <a class="menu-card" href="#solucoes/solido">
               <span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 3 8 5v9l-8 5-8-5V8l8-5ZM4 8l8 5 8-5m-8 5v9"/></svg></span>
@@ -918,7 +918,7 @@
 
             <section class="card result" aria-labelledby="solution-liquid-result-heading">
               <div class="result-body result-summary" aria-live="polite" aria-atomic="true">
-                <h2 id="solution-liquid-result-heading">Volume a medir</h2>
+                <h2 id="solution-liquid-result-heading">Volume do soluto</h2>
                 <p class="demo-label">Exemplo de demonstração</p>
                 <p class="notice" hidden></p>
                 <div class="result-data" hidden>
@@ -1203,7 +1203,7 @@
     // Versão e limites do aplicativo. Estes valores não se repetem em nenhum outro trecho.
     const appConfig = Object.freeze({
       // Versão exibida no rodapé e gravada em cada novo registro (apenas informativa).
-      version: 'Beta 1.5',
+      version: 'Beta 1.5.1',
       // Versão das fórmulas. Aumente somente quando um cálculo mudar de resultado.
       // Registros com versão de fórmula igual ou menor continuam aceitos.
       formulaVersion: 1,
@@ -1692,7 +1692,7 @@
         } else if (concentration.value === 100) {
           instruction.textContent = `Use somente o soluto líquido até atingir ${volume.text}\u00a0mL.`;
         } else {
-          instruction.textContent = `Após medir o soluto, complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
+          instruction.textContent = `Após transferir o volume calculado de soluto, complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
         }
         displayResult(liquidForm);
       }
