@@ -915,8 +915,9 @@
               </div>
               <div class="field solvent-c-name">
                 <label for="solvent-c">Solvente C (opcional)</label>
-                <input id="solvent-c" type="text" placeholder="Digite o nome" aria-describedby="solvent-c-hint">
+                <input id="solvent-c" type="text" placeholder="Digite o nome" aria-describedby="solvent-c-hint solvent-c-error">
                 <p class="hint" id="solvent-c-hint" style="text-align: left">Ex.: modificador ácido</p>
+                <p class="field-error" id="solvent-c-error" hidden></p>
               </div>
             </section>
 
@@ -1514,7 +1515,7 @@
     // Versão e limites do aplicativo. Estes valores não se repetem em nenhum outro trecho.
     const appConfig = Object.freeze({
       // Versão exibida no rodapé e gravada em cada novo registro (apenas informativa).
-      version: 'Beta 1.5.4',
+      version: 'Beta 1.5.5',
       // Versão das fórmulas. Aumente somente quando um cálculo mudar de resultado.
       // Registros com versão de fórmula igual ou menor continuam aceitos.
       formulaVersion: 1,
@@ -1522,6 +1523,7 @@
       backupFormat: 'labnano-1',
       historyLimit: 500,
       historyWarningRatio: 0.9,
+      inputMaxLength: 256,
       nameMaxLength: 100,
       noteMaxLength: 600,
       versionMaxLength: 40,
@@ -1531,641 +1533,699 @@
 
     const byId = (id) => document.getElementById(id);
     const form = byId('calculator');
-    const mixtureScreen = byId('screen-mixtures');
-    const mixtureTabs = Array.from(mixtureScreen.querySelectorAll('.tabs [role="tab"]'));
-    const solventCElements = mixtureScreen.querySelectorAll('[data-solvent-c]');
-    const decimal = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
-    let activePanel = byId('prepare');
+    // A conferência usa os mesmos cálculos em formulários isolados, sem alterar o rascunho.
+    function createCalculators(root) {
+      const interactive = root === document;
+      const byId = id => root.getElementById(id);
+      const form = byId('calculator');
+      const calculators = new Map();
+      const mixtureScreen = byId('screen-mixtures');
+      const mixtureTabs = Array.from(mixtureScreen.querySelectorAll('.tabs [role="tab"]'));
+      const solventCElements = mixtureScreen.querySelectorAll('[data-solvent-c]');
+      const decimal = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+      let activePanel = byId('prepare');
 
-    function showFieldError(input, message) {
-      const error = byId(`${input.id}-error`);
-      error.textContent = message;
-      error.hidden = !message;
-      if (message) {
-        input.setAttribute('aria-invalid', 'true');
-      } else {
-        input.removeAttribute('aria-invalid');
-      }
-    }
-
-    function readName(id) {
-      const input = byId(id);
-      const name = input.value.trim();
-      showFieldError(input, name || !input.dataset.visited ? '' : 'Informe o nome do solvente.');
-      return name;
-    }
-
-    function readQuantity(id, { min = 0, inclusive = false, max = Infinity, minMessage, maxMessage } = {}) {
-      const input = byId(id);
-      const raw = input.value.trim();
-      const value = Number(raw.replace(',', '.'));
-      let message = '';
-
-      if (!raw) {
-        showFieldError(input, input.dataset.visited ? 'Preencha este campo.' : '');
-        return null;
-      }
-
-      if (!decimal.test(raw) || !Number.isFinite(value)) {
-        message = 'Informe um número usando vírgula ou ponto para os decimais.';
-      } else if (value === 0 && /[1-9]/.test(raw)) {
-        message = 'O valor está abaixo do limite de cálculo.';
-      } else if (value < min || (!inclusive && value === min)) {
-        message = minMessage || (inclusive ? `O valor mínimo é ${formatQuantity(min)}.` : `O valor deve ser maior que ${formatQuantity(min)}.`);
-      } else if (value > max) {
-        message = maxMessage || `O valor máximo é ${formatQuantity(max)}.`;
-      }
-
-      showFieldError(input, message);
-      return message ? null : { value, text: raw.replace('.', ',') };
-    }
-
-    function readNumber(id, isPercent = false) {
-      const percentageRange = 'Use uma porcentagem entre 0 e 100.';
-      return readQuantity(id, isPercent
-        ? { inclusive: true, max: 100, minMessage: percentageRange, maxMessage: percentageRange }
-        : { minMessage: 'O volume deve ser maior que zero.' });
-    }
-
-    function formatQuantity(value, digits = 2, minimumDigits = 0) {
-      const magnitude = Math.abs(value);
-      let options = { maximumFractionDigits: digits, minimumFractionDigits: minimumDigits };
-      // Preserve pelo menos três algarismos significativos em quantidades pequenas.
-      if (magnitude >= 1e9 || (magnitude > 0 && magnitude < 0.000001)) {
-        options = { maximumSignificantDigits: 8, notation: 'scientific' };
-      } else if (magnitude > 0) {
-        options.maximumFractionDigits = Math.max(digits, 2 - Math.floor(Math.log10(magnitude)));
-        // Evite transformar um valor próximo de um limite em 1 ou 100.
-        for (const limit of [1, 100]) {
-          const distance = Math.abs(magnitude - limit);
-          if (distance > 0 && distance < 0.5 * 10 ** -digits && distance > Number.EPSILON * limit * 4) {
-            options.maximumFractionDigits = Math.min(16, Math.ceil(-Math.log10(distance)) + 1);
-          }
-        }
-      }
-      return new Intl.NumberFormat('pt-BR', options).format(value === 0 ? 0 : value);
-    }
-
-    function displayVolume(id, milliliters, digits = 4, minimumDigits = 0) {
-      const useMicroliters = milliliters > 0 && milliliters < 1;
-      const amount = useMicroliters
-        ? formatQuantity(milliliters * 1000, digits)
-        : formatQuantity(milliliters, digits, minimumDigits);
-      byId(id).textContent = amount;
-      byId(`${id}-unit`).textContent = useMicroliters ? 'µL' : 'mL';
-      if (!useMicroliters) return `${amount}\u00a0mL`;
-
-      const millilitersText = formatQuantity(milliliters, digits + 3);
-      return `${millilitersText}\u00a0mL (${millilitersText} × 1.000 ≈ ${amount}\u00a0µL)`;
-    }
-
-    function displayResult(panel, message = '') {
-      const result = panel.querySelector('.result');
-      const save = result.querySelector('[data-save]');
-      if (save) {
-        save.disabled = Boolean(message) || Boolean(panel.closest('.is-example'));
-        result.querySelector('.history-status').textContent = '';
-      }
-      for (const amount of result.querySelectorAll('.amount')) {
-        amount.classList.toggle('long-value', amount.textContent.length > 7);
-      }
-      for (const notice of result.querySelectorAll('.notice')) {
-        notice.textContent = message;
-        notice.hidden = !message;
-      }
-      for (const content of result.querySelectorAll('.result-data, .work, [data-calculated]')) {
-        content.hidden = Boolean(message);
-      }
-    }
-
-    function showSteps(id, steps) {
-      const items = steps.map((step) => {
-        const item = document.createElement('li');
-        item.textContent = step;
-        return item;
-      });
-      byId(id).replaceChildren(...items);
-    }
-
-    function setupCalculator(calculator, recalculate) {
-      const button = calculator.querySelector('[data-example-button]');
-      const fields = Array.from(calculator.querySelectorAll('input, select'));
-      const exampleValues = fields.map(field => field.dataset.example ?? field.value);
-      let draft = null;
-
-      button.addEventListener('click', () => {
-        const enteringExample = draft === null;
-        if (enteringExample) {
-          draft = fields.map(field => ({ value: field.value, visited: field.dataset.visited }));
-        }
-        fields.forEach((field, index) => {
-          field.value = enteringExample ? exampleValues[index] : draft[index].value;
-          if (enteringExample || draft[index].visited === undefined) delete field.dataset.visited;
-          else field.dataset.visited = draft[index].visited;
-        });
-        if (enteringExample && calculator.id === 'solution-solid-form') {
-          const unit = byId('solution-solid-unit');
-          unit.value = draft[fields.indexOf(unit)].value;
-          if (unit.value === 'moles-per-liter') {
-            byId('solution-solid-concentration').value = '0,1';
-            byId('solution-solid-molar-mass').value = '58,44';
-          }
-        }
-        if (!enteringExample) draft = null;
-        calculator.classList.toggle('is-example', enteringExample);
-        button.textContent = enteringExample ? 'Sair do exemplo' : 'Carregar exemplo';
-        recalculate();
-      });
-
-      calculator.addEventListener('input', recalculate);
-      calculator.addEventListener('focusout', ({ target }) => {
-        if (target.matches('input[required]') && !target.value.trim()) {
-          target.dataset.visited = 'true';
-          recalculate();
-        }
-      });
-      calculator.addEventListener('submit', (event) => event.preventDefault());
-      recalculate();
-    }
-
-    function readMixtureComposition(percentBId, percentCId, includesC) {
-      const b = readNumber(percentBId, true);
-      const c = includesC ? readNumber(percentCId, true) : null;
-      if (!b || (includesC && !c)) return null;
-
-      const total = b.value + (c?.value ?? 0);
-      if (c && (total > 100 || (b.value === 100 && c.value > 0) || (c.value === 100 && b.value > 0))) {
-        showFieldError(byId(percentCId), 'A soma das porcentagens de B e C não pode ultrapassar 100%.');
-        return null;
-      }
-      return { a: 100 - total, b, c };
-    }
-
-    function renderPrepare(nameA, nameB, nameC) {
-      const volume = readNumber('final-volume');
-      const composition = readMixtureComposition('prepare-percent', 'prepare-percent-c', Boolean(nameC));
-      if (!nameA || !nameB || !volume || !composition) {
-        displayResult(activePanel, 'Preencha os nomes dos solventes, o volume e as porcentagens para calcular.');
-        return;
-      }
-
-      const { a, b, c } = composition;
-      const percentages = [a, b.value, c?.value ?? 0];
-      const amounts = percentages.map((percent) => volume.value * (percent / 100));
-      if (amounts.some((amount, index) => amount === 0 && percentages[index] > 0)) {
-        displayResult(activePanel, 'Um dos volumes está abaixo do limite de cálculo. Confira os valores informados.');
-        return;
-      }
-
-      const amountA = displayVolume('prepare-amount-a', amounts[0]);
-      const amountB = displayVolume('prepare-amount-b', amounts[1]);
-      const fractionB = formatQuantity(b.value / 100, 8);
-      const volumeB = formatQuantity(amounts[1], 10);
-
-      byId('prepare-volume-context').textContent = volume.text;
-      byId('prepare-name-a').textContent = `A · ${nameA}`;
-      byId('prepare-name-b').textContent = `B · ${nameB}`;
-      showSteps('prepare-work-b', [
-        `Fração de B = ${b.text} ÷ 100 ≈ ${fractionB}`,
-        `Volume de B = ${volume.text}\u00a0mL × ${fractionB} ≈ ${amountB}`
-      ]);
-
-      const subtractB = `${volume.text}\u00a0mL − ${volumeB}\u00a0mL`;
-      if (c) {
-        const amountC = displayVolume('prepare-amount-c', amounts[2]);
-        const fractionC = formatQuantity(c.value / 100, 8);
-        const volumeC = formatQuantity(amounts[2], 10);
-        const afterB = formatQuantity(volume.value - amounts[1], 10);
-        byId('prepare-name-c').textContent = `C · ${nameC}`;
-        showSteps('prepare-work-c', [
-          `Fração de C = ${c.text} ÷ 100 ≈ ${fractionC}`,
-          `Volume de C = ${volume.text}\u00a0mL × ${fractionC} ≈ ${amountC}`
-        ]);
-        showSteps('prepare-work-a', [
-          `${subtractB} ≈ ${afterB}\u00a0mL`,
-          `Volume de A = ${afterB}\u00a0mL − ${volumeC}\u00a0mL ≈ ${amountA}`
-        ]);
-      } else {
-        showSteps('prepare-work-a', [`Volume de A = ${subtractB} ≈ ${amountA}`]);
-      }
-      displayResult(activePanel);
-    }
-
-    function renderAdjust(nameA, nameB, nameC) {
-      const volume = readNumber('initial-volume');
-      const composition = readMixtureComposition('initial-percent', 'initial-percent-c', Boolean(nameC));
-      const target = readNumber('target-percent', true);
-      if (!nameA || !nameB || !volume || !composition || !target) {
-        displayResult(activePanel, 'Preencha os nomes dos solventes e os dados da mistura para calcular o ajuste.');
-        return;
-      }
-
-      const { a, b: initial, c } = composition;
-      if (target.value < initial.value) {
-        displayResult(activePanel, 'O alvo é menor que a concentração inicial de B. Adicionar B puro não reduz sua concentração.');
-        return;
-      }
-
-      const alreadyAtTarget = target.value === initial.value;
-      if (!alreadyAtTarget && target.value === 100) {
-        const explanation = c
-          ? 'A mistura contém A ou C, cujos volumes ficam constantes.'
-          : `A mistura contém ${nameA} (solvente A), cujo volume fica constante.`;
-        displayResult(activePanel, `${explanation} Nenhum volume finito de B puro leva a mistura a 100% de B.`);
-        return;
-      }
-
-      const difference = target.value - initial.value;
-      const finalNonB = 100 - target.value;
-      const multiplier = alreadyAtTarget ? 0 : difference / finalNonB;
-      const added = volume.value * multiplier;
-      if (!alreadyAtTarget && added === 0) {
-        displayResult(activePanel, 'O volume a adicionar está abaixo do limite de cálculo. Confira os valores informados.');
-        return;
-      }
-      const finalVolume = volume.value + added;
-      if (!Number.isFinite(finalVolume)) {
-        displayResult(activePanel, 'O volume final excede o limite de cálculo. Confira os valores informados.');
-        return;
-      }
-
-      const amountB = displayVolume('adjust-amount-b', added, 2, alreadyAtTarget ? 0 : 2);
-      const finalDisplay = displayVolume('adjust-final-volume', finalVolume, added > 0 && added < 1 ? 4 : 2, 2);
-
-      byId('adjust-volume-context').textContent = volume.text;
-      byId('adjust-name-b').textContent = `B puro a adicionar · ${nameB}`;
-      const differenceText = formatQuantity(difference, 8);
-      const finalNonBText = formatQuantity(finalNonB, 8);
-      const multiplierText = formatQuantity(multiplier, 8);
-      showSteps('adjust-work-b', alreadyAtTarget
-        ? [`Concentração inicial = alvo = ${initial.text}% v/v.`, 'Volume de B a adicionar = 0\u00a0mL.']
-        : [
-            `Aumento de B em pontos percentuais = ${target.text} − ${initial.text} ≈ ${differenceText}`,
-            `% final dos demais solventes = 100 − ${target.text} ≈ ${finalNonBText}`,
-            `${differenceText} ÷ ${finalNonBText} ≈ ${multiplierText}`,
-            `Volume de B a adicionar = ${volume.text}\u00a0mL × ${multiplierText} ≈ ${amountB}`
-          ]);
-      showSteps('adjust-work-volume', [
-        `Volume final = ${volume.text}\u00a0mL + ${formatQuantity(added, 10)}\u00a0mL ≈ ${finalDisplay}`
-      ]);
-      if (c) {
-        const initialNonB = 100 - initial.value;
-        const fraction = alreadyAtTarget ? 1 : finalNonB / initialNonB;
-        const finalA = formatQuantity(a * fraction, 4);
-        const finalB = formatQuantity(target.value, 4);
-        const finalC = formatQuantity(c.value * fraction, 4);
-        byId('adjust-composition').textContent = `Composição final estimada (% v/v) · A ${finalA}% · B ${finalB}% · C ${finalC}%`;
-        const initialNonBText = formatQuantity(initialNonB, 8);
-        const initialAText = formatQuantity(a, 8);
-        const fractionText = formatQuantity(fraction, 8);
-        const steps = [
-          `% inicial de A e C = 100 − ${initial.text} ≈ ${initialNonBText}`,
-          `% inicial de A = ${initialNonBText} − ${c.text} ≈ ${initialAText}%`
-        ];
-        if (alreadyAtTarget) {
-          steps.push(`Sem adição, A permanece a ${finalA}% v/v e C a ${finalC}% v/v.`);
+      function showFieldError(input, message) {
+        const error = byId(`${input.id}-error`);
+        error.textContent = message;
+        error.hidden = !message;
+        if (message) {
+          input.setAttribute('aria-invalid', 'true');
         } else {
-          steps.push(
-            `Volume inicial ÷ volume final = ${volume.text} ÷ ${formatQuantity(finalVolume, 10)} ≈ ${fractionText}`,
-            `% final de A = ${initialAText} × ${fractionText} ≈ ${finalA}% v/v`,
-            `% final de C = ${c.text} × ${fractionText} ≈ ${finalC}% v/v`
-          );
+          input.removeAttribute('aria-invalid');
         }
-        showSteps('adjust-work-c', steps);
       }
-      displayResult(activePanel);
-    }
 
-    function calculate() {
-      const nameA = readName('solvent-a');
-      const nameB = readName('solvent-b');
-      const nameC = byId('solvent-c').value.trim();
-      const includesC = Boolean(nameC);
-      for (const element of solventCElements) element.hidden = !includesC;
-      for (const id of ['prepare-percent-c', 'initial-percent-c']) {
+      function exceedsFieldLimit(input) {
+        if (input.value.length <= appConfig.inputMaxLength) return false;
+        showFieldError(input, `Use até ${appConfig.inputMaxLength} caracteres.`);
+        return true;
+      }
+
+      function readName(id) {
         const input = byId(id);
-        input.disabled = !includesC;
-        input.required = includesC;
-      }
-      byId('adjust-hint').textContent = includesC
-        ? 'Adicione apenas B puro. Os volumes de A e C ficam constantes. Quando há C na mistura, a adição de B diminui a porcentagem de C.'
-        : 'Adicione apenas B puro. O volume de A fica constante.';
-
-      if (activePanel.id === 'prepare') {
-        renderPrepare(nameA, nameB, nameC);
-      } else {
-        renderAdjust(nameA, nameB, nameC);
-      }
-    }
-
-    function setupTabs(tabs, onSelect) {
-      function activate(index) {
-        tabs.forEach((tab, tabIndex) => {
-          const selected = tabIndex === index;
-          tab.setAttribute('aria-selected', String(selected));
-          tab.tabIndex = selected ? 0 : -1;
-          byId(tab.getAttribute('aria-controls')).hidden = !selected;
-        });
-        onSelect?.(byId(tabs[index].getAttribute('aria-controls')));
+        if (exceedsFieldLimit(input)) return '';
+        const name = input.value.trim();
+        showFieldError(input, name || !input.dataset.visited ? '' : 'Informe o nome do solvente.');
+        return name;
       }
 
-      tabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => activate(index));
-        tab.addEventListener('keydown', (event) => {
-          let nextIndex;
-          switch (event.key) {
-            case 'ArrowLeft': nextIndex = (index + tabs.length - 1) % tabs.length; break;
-            case 'ArrowRight': nextIndex = (index + 1) % tabs.length; break;
-            case 'Home': nextIndex = 0; break;
-            case 'End': nextIndex = tabs.length - 1; break;
-            default: return;
+      function readQuantity(id, { min = 0, inclusive = false, max = Infinity, minMessage, maxMessage } = {}) {
+        const input = byId(id);
+        if (exceedsFieldLimit(input)) return null;
+        const raw = input.value.trim();
+        const value = Number(raw.replace(',', '.'));
+        let message = '';
+
+        if (!raw) {
+          showFieldError(input, input.dataset.visited ? 'Preencha este campo.' : '');
+          return null;
+        }
+
+        if (!decimal.test(raw) || !Number.isFinite(value)) {
+          message = 'Informe um número usando vírgula ou ponto para os decimais.';
+        } else if (value === 0 && /[1-9]/.test(raw)) {
+          message = 'O valor está abaixo do limite de cálculo.';
+        } else if (value < min || (!inclusive && value === min)) {
+          message = minMessage || (inclusive ? `O valor mínimo é ${formatQuantity(min)}.` : `O valor deve ser maior que ${formatQuantity(min)}.`);
+        } else if (value > max) {
+          message = maxMessage || `O valor máximo é ${formatQuantity(max)}.`;
+        }
+
+        showFieldError(input, message);
+        return message ? null : { value, text: raw.replace('.', ',') };
+      }
+
+      function readNumber(id, isPercent = false) {
+        const percentageRange = 'Use uma porcentagem entre 0 e 100.';
+        return readQuantity(id, isPercent
+          ? { inclusive: true, max: 100, minMessage: percentageRange, maxMessage: percentageRange }
+          : { minMessage: 'O volume deve ser maior que zero.' });
+      }
+
+      function formatQuantity(value, digits = 2, minimumDigits = 0) {
+        const magnitude = Math.abs(value);
+        let options = { maximumFractionDigits: digits, minimumFractionDigits: minimumDigits };
+        // Preserve pelo menos três algarismos significativos em quantidades pequenas.
+        if (magnitude >= 1e9 || (magnitude > 0 && magnitude < 0.000001)) {
+          options = { maximumSignificantDigits: 8, notation: 'scientific' };
+        } else if (magnitude > 0) {
+          options.maximumFractionDigits = Math.max(digits, 2 - Math.floor(Math.log10(magnitude)));
+          // Evite transformar um valor próximo de um limite em 1 ou 100.
+          for (const limit of [1, 100]) {
+            const distance = Math.abs(magnitude - limit);
+            if (distance > 0 && distance < 0.5 * 10 ** -digits && distance > Number.EPSILON * limit * 4) {
+              options.maximumFractionDigits = Math.min(16, Math.ceil(-Math.log10(distance)) + 1);
+            }
           }
-          event.preventDefault();
-          activate(nextIndex);
-          tabs[nextIndex].focus();
-        });
-      });
-    }
-
-    function setupOutputTabs(result) {
-      const titleId = result.getAttribute('aria-labelledby');
-      const tablist = document.createElement('div');
-      tablist.className = 'output-tabs';
-      tablist.setAttribute('role', 'tablist');
-      tablist.setAttribute('aria-label', 'Exibição da saída');
-
-      const views = [
-        { id: 'results', label: 'Resultados', panel: result.querySelector('.result-summary') },
-        { id: 'calculations', label: 'Cálculos', panel: result.querySelector('.calculation-body') }
-      ];
-      const outputTabs = views.map(({ id, label, panel }) => {
-        const selected = id === 'results';
-        panel.id = `${titleId}-${id}`;
-        panel.setAttribute('role', 'tabpanel');
-        panel.tabIndex = 0;
-        panel.hidden = !selected;
-
-        const button = document.createElement('button');
-        button.id = `${panel.id}-tab`;
-        button.type = 'button';
-        button.textContent = label;
-        button.tabIndex = selected ? 0 : -1;
-        button.setAttribute('role', 'tab');
-        button.setAttribute('aria-selected', String(selected));
-        button.setAttribute('aria-controls', panel.id);
-        panel.setAttribute('aria-labelledby', button.id);
-        tablist.append(button);
-        return button;
-      });
-      result.prepend(tablist);
-      setupTabs(outputTabs);
-    }
-
-    document.querySelectorAll('.result').forEach(setupOutputTabs);
-    setupTabs(mixtureTabs, (panel) => {
-      activePanel = panel;
-      calculate();
-    });
-
-    setupCalculator(form, calculate);
-
-    {
-      const liquidForm = byId('solution-liquid-form');
-      const solidForm = byId('solution-solid-form');
-      const solidConcentrationUnit = byId('solution-solid-unit');
-      const molarMassField = byId('solution-solid-molar-mass-field');
-      const molarMassInput = byId('solution-solid-molar-mass');
-
-      const solidUnits = {
-        'mass-percent': {
-          concentrationUnit: '% m/v',
-          massUnit: 'g',
-          volumeDivisor: 100,
-          formula: 'concentração (% m/v) × volume final (mL) ÷ 100',
-          explanation: 'Cada 1% m/v corresponde a 1 g de soluto em 100 mL de solução. Ajuste essa proporção ao volume final desejado.'
-        },
-        'milligrams-per-milliliter': {
-          concentrationUnit: 'mg/mL',
-          massUnit: 'mg',
-          volumeDivisor: 1,
-          formula: 'concentração (mg/mL) × volume final (mL)',
-          explanation: 'Multiplique os miligramas por mililitro pelo volume final em mililitros para obter a massa em miligramas.'
-        },
-        'grams-per-liter': {
-          concentrationUnit: 'g/L',
-          massUnit: 'g',
-          volumeDivisor: 1000,
-          formula: 'concentração (g/L) × volume final (L)',
-          explanation: 'Divida o volume em mL por 1.000 para convertê-lo em litros. Multiplique pela concentração em g/L para obter a massa em gramas.'
-        },
-        'moles-per-liter': {
-          concentrationUnit: 'M',
-          massUnit: 'g',
-          volumeDivisor: 1000,
-          formula: 'concentração (mol/L) × volume final (L) × massa molar (g/mol)',
-          explanation: '1 M equivale a 1 mol/L. Divida os mL por 1.000 para obter litros. Multiplique pela concentração para encontrar a quantidade em mol e pela massa molar para convertê-la em gramas.'
         }
-      };
+        return new Intl.NumberFormat('pt-BR', options).format(value === 0 ? 0 : value);
+      }
 
-      function calculateLiquidSolution() {
-        const volume = readQuantity('solution-liquid-volume');
-        const concentration = readQuantity('solution-liquid-concentration', {
-          inclusive: true,
-          max: 100,
-          minMessage: 'Use uma concentração entre 0 e 100% v/v.',
-          maxMessage: 'Use uma concentração entre 0 e 100% v/v.'
+      function displayVolume(id, milliliters, digits = 4, minimumDigits = 0) {
+        const useMicroliters = milliliters > 0 && milliliters < 1;
+        const amount = useMicroliters
+          ? formatQuantity(milliliters * 1000, digits)
+          : formatQuantity(milliliters, digits, minimumDigits);
+        byId(id).textContent = amount;
+        byId(`${id}-unit`).textContent = useMicroliters ? 'µL' : 'mL';
+        if (!useMicroliters) return `${amount}\u00a0mL`;
+
+        const millilitersText = formatQuantity(milliliters, digits + 3);
+        return `${millilitersText}\u00a0mL (${millilitersText} × 1.000 ≈ ${amount}\u00a0µL)`;
+      }
+
+      function displayResult(panel, message = '') {
+        const result = panel.querySelector('.result');
+        const save = result.querySelector('[data-save]');
+        if (save) {
+          save.disabled = Boolean(message) || Boolean(panel.closest('.is-example'));
+          result.querySelector('.history-status').textContent = '';
+        }
+        for (const amount of result.querySelectorAll('.amount')) {
+          amount.classList.toggle('long-value', amount.textContent.length > 7);
+        }
+        for (const notice of result.querySelectorAll('.notice')) {
+          notice.textContent = message;
+          notice.hidden = !message;
+        }
+        for (const content of result.querySelectorAll('.result-data, .work, [data-calculated]')) {
+          content.hidden = Boolean(message);
+        }
+      }
+
+      function showSteps(id, steps) {
+        const items = steps.map((step) => {
+          const item = document.createElement('li');
+          item.textContent = step;
+          return item;
         });
-        if (!volume || !concentration) {
-          displayResult(liquidForm, 'Preencha o volume final e a concentração para calcular.');
+        byId(id).replaceChildren(...items);
+      }
+
+      function setupCalculator(calculator, recalculate) {
+        if (!interactive) {
+          calculators.set(calculator.id, recalculate);
+          return;
+        }
+        const button = calculator.querySelector('[data-example-button]');
+        const fields = Array.from(calculator.querySelectorAll('input, select'));
+        const exampleValues = fields.map(field => field.dataset.example ?? field.value);
+        let draft = null;
+
+        button.addEventListener('click', () => {
+          const enteringExample = draft === null;
+          if (enteringExample) {
+            draft = fields.map(field => ({ value: field.value, visited: field.dataset.visited }));
+          }
+          fields.forEach((field, index) => {
+            field.value = enteringExample ? exampleValues[index] : draft[index].value;
+            if (enteringExample || draft[index].visited === undefined) delete field.dataset.visited;
+            else field.dataset.visited = draft[index].visited;
+          });
+          if (enteringExample && calculator.id === 'solution-solid-form') {
+            const unit = byId('solution-solid-unit');
+            unit.value = draft[fields.indexOf(unit)].value;
+            if (unit.value === 'moles-per-liter') {
+              byId('solution-solid-concentration').value = '0,1';
+              byId('solution-solid-molar-mass').value = '58,44';
+            }
+          }
+          if (!enteringExample) draft = null;
+          calculator.classList.toggle('is-example', enteringExample);
+          button.textContent = enteringExample ? 'Sair do exemplo' : 'Carregar exemplo';
+          recalculate();
+        });
+
+        calculator.addEventListener('input', recalculate);
+        calculator.addEventListener('focusout', ({ target }) => {
+          if (target.matches('input[required]') && !target.value.trim()) {
+            target.dataset.visited = 'true';
+            recalculate();
+          }
+        });
+        calculator.addEventListener('submit', (event) => event.preventDefault());
+        recalculate();
+      }
+
+      function readMixtureComposition(percentBId, percentCId, includesC) {
+        const b = readNumber(percentBId, true);
+        const c = includesC ? readNumber(percentCId, true) : null;
+        if (!b || (includesC && !c)) return null;
+
+        const total = b.value + (c?.value ?? 0);
+        if (c && (total > 100 || (b.value === 100 && c.value > 0) || (c.value === 100 && b.value > 0))) {
+          showFieldError(byId(percentCId), 'A soma das porcentagens de B e C não pode ultrapassar 100%.');
+          return null;
+        }
+        return { a: 100 - total, b, c };
+      }
+
+      function renderPrepare(nameA, nameB, nameC) {
+        const volume = readNumber('final-volume');
+        const composition = readMixtureComposition('prepare-percent', 'prepare-percent-c', Boolean(nameC));
+        if (!nameA || !nameB || !volume || !composition) {
+          displayResult(activePanel, 'Preencha os nomes dos solventes, o volume e as porcentagens para calcular.');
           return;
         }
 
-        const fraction = concentration.value / 100;
-        const solute = volume.value * fraction;
-        if (solute === 0 && concentration.value > 0) {
-          displayResult(liquidForm, 'O volume de soluto está abaixo do limite de cálculo. Confira os valores informados.');
+        const { a, b, c } = composition;
+        const percentages = [a, b.value, c?.value ?? 0];
+        const amounts = percentages.map((percent) => volume.value * (percent / 100));
+        if (amounts.some((amount, index) => amount === 0 && percentages[index] > 0)) {
+          displayResult(activePanel, 'Um dos volumes está abaixo do limite de cálculo. Confira os valores informados.');
           return;
         }
 
-        const displayedSolute = displayVolume('solution-liquid-amount', solute);
-        byId('solution-liquid-context').textContent = `Volume final da solução · ${volume.text}\u00a0mL`;
-        const fractionText = formatQuantity(fraction, 8);
-        const usesMicroliters = solute > 0 && solute < 1;
-        const soluteMl = formatQuantity(solute, 8);
-        const steps = [
-          `Fração em volume = ${concentration.text} ÷ 100 ≈ ${fractionText}`,
-          `Volume do soluto = ${volume.text}\u00a0mL × ${fractionText} ≈ ${usesMicroliters ? `${soluteMl}\u00a0mL` : displayedSolute}`
+        const amountA = displayVolume('prepare-amount-a', amounts[0]);
+        const amountB = displayVolume('prepare-amount-b', amounts[1]);
+        const fractionB = formatQuantity(b.value / 100, 8);
+        const volumeB = formatQuantity(amounts[1], 10);
+
+        byId('prepare-volume-context').textContent = volume.text;
+        byId('prepare-name-a').textContent = `A · ${nameA}`;
+        byId('prepare-name-b').textContent = `B · ${nameB}`;
+        showSteps('prepare-work-b', [
+          `Fração de B = ${b.text} ÷ 100 ≈ ${fractionB}`,
+          `Volume de B = ${volume.text}\u00a0mL × ${fractionB} ≈ ${amountB}`
+        ]);
+
+        const subtractB = `${volume.text}\u00a0mL − ${volumeB}\u00a0mL`;
+        if (c) {
+          const amountC = displayVolume('prepare-amount-c', amounts[2]);
+          const fractionC = formatQuantity(c.value / 100, 8);
+          const volumeC = formatQuantity(amounts[2], 10);
+          const afterB = formatQuantity(volume.value - amounts[1], 10);
+          byId('prepare-name-c').textContent = `C · ${nameC}`;
+          showSteps('prepare-work-c', [
+            `Fração de C = ${c.text} ÷ 100 ≈ ${fractionC}`,
+            `Volume de C = ${volume.text}\u00a0mL × ${fractionC} ≈ ${amountC}`
+          ]);
+          showSteps('prepare-work-a', [
+            `${subtractB} ≈ ${afterB}\u00a0mL`,
+            `Volume de A = ${afterB}\u00a0mL − ${volumeC}\u00a0mL ≈ ${amountA}`
+          ]);
+        } else {
+          showSteps('prepare-work-a', [`Volume de A = ${subtractB} ≈ ${amountA}`]);
+        }
+        displayResult(activePanel);
+      }
+
+      function renderAdjust(nameA, nameB, nameC) {
+        const volume = readNumber('initial-volume');
+        const composition = readMixtureComposition('initial-percent', 'initial-percent-c', Boolean(nameC));
+        const target = readNumber('target-percent', true);
+        if (!nameA || !nameB || !volume || !composition || !target) {
+          displayResult(activePanel, 'Preencha os nomes dos solventes e os dados da mistura para calcular o ajuste.');
+          return;
+        }
+
+        const { a, b: initial, c } = composition;
+        if (target.value < initial.value) {
+          displayResult(activePanel, 'O alvo é menor que a concentração inicial de B. Adicionar B puro não reduz sua concentração.');
+          return;
+        }
+
+        const alreadyAtTarget = target.value === initial.value;
+        if (!alreadyAtTarget && target.value === 100) {
+          const explanation = c
+            ? 'A mistura contém A ou C, cujos volumes ficam constantes.'
+            : `A mistura contém ${nameA} (solvente A), cujo volume fica constante.`;
+          displayResult(activePanel, `${explanation} Nenhum volume finito de B puro leva a mistura a 100% de B.`);
+          return;
+        }
+
+        const difference = target.value - initial.value;
+        const finalNonB = 100 - target.value;
+        const multiplier = alreadyAtTarget ? 0 : difference / finalNonB;
+        const added = volume.value * multiplier;
+        if (!alreadyAtTarget && added === 0) {
+          displayResult(activePanel, 'O volume a adicionar está abaixo do limite de cálculo. Confira os valores informados.');
+          return;
+        }
+        const finalVolume = volume.value + added;
+        if (!Number.isFinite(finalVolume)) {
+          displayResult(activePanel, 'O volume final excede o limite de cálculo. Confira os valores informados.');
+          return;
+        }
+
+        const amountB = displayVolume('adjust-amount-b', added, 2, alreadyAtTarget ? 0 : 2);
+        const finalDisplay = displayVolume('adjust-final-volume', finalVolume, added > 0 && added < 1 ? 4 : 2, 2);
+
+        byId('adjust-volume-context').textContent = volume.text;
+        byId('adjust-name-b').textContent = `B puro a adicionar · ${nameB}`;
+        const differenceText = formatQuantity(difference, 8);
+        const finalNonBText = formatQuantity(finalNonB, 8);
+        const multiplierText = formatQuantity(multiplier, 8);
+        showSteps('adjust-work-b', alreadyAtTarget
+          ? [`Concentração inicial = alvo = ${initial.text}% v/v.`, 'Volume de B a adicionar = 0\u00a0mL.']
+          : [
+              `Aumento de B em pontos percentuais = ${target.text} − ${initial.text} ≈ ${differenceText}`,
+              `% final dos demais solventes = 100 − ${target.text} ≈ ${finalNonBText}`,
+              `${differenceText} ÷ ${finalNonBText} ≈ ${multiplierText}`,
+              `Volume de B a adicionar = ${volume.text}\u00a0mL × ${multiplierText} ≈ ${amountB}`
+            ]);
+        showSteps('adjust-work-volume', [
+          `Volume final = ${volume.text}\u00a0mL + ${formatQuantity(added, 10)}\u00a0mL ≈ ${finalDisplay}`
+        ]);
+        if (c) {
+          const initialNonB = 100 - initial.value;
+          const fraction = alreadyAtTarget ? 1 : finalNonB / initialNonB;
+          const finalA = formatQuantity(a * fraction, 4);
+          const finalB = formatQuantity(target.value, 4);
+          const finalC = formatQuantity(c.value * fraction, 4);
+          byId('adjust-composition').textContent = `Composição final estimada (% v/v) · A ${finalA}% · B ${finalB}% · C ${finalC}%`;
+          const initialNonBText = formatQuantity(initialNonB, 8);
+          const initialAText = formatQuantity(a, 8);
+          const fractionText = formatQuantity(fraction, 8);
+          const steps = [
+            `% inicial de A e C = 100 − ${initial.text} ≈ ${initialNonBText}`,
+            `% inicial de A = ${initialNonBText} − ${c.text} ≈ ${initialAText}%`
+          ];
+          if (alreadyAtTarget) {
+            steps.push(`Sem adição, A permanece a ${finalA}% v/v e C a ${finalC}% v/v.`);
+          } else {
+            steps.push(
+              `Volume inicial ÷ volume final = ${volume.text} ÷ ${formatQuantity(finalVolume, 10)} ≈ ${fractionText}`,
+              `% final de A = ${initialAText} × ${fractionText} ≈ ${finalA}% v/v`,
+              `% final de C = ${c.text} × ${fractionText} ≈ ${finalC}% v/v`
+            );
+          }
+          showSteps('adjust-work-c', steps);
+        }
+        displayResult(activePanel);
+      }
+
+      function calculate() {
+        const nameA = readName('solvent-a');
+        const nameB = readName('solvent-b');
+        const solventC = byId('solvent-c');
+        if (exceedsFieldLimit(solventC)) {
+          displayResult(activePanel, 'Confira o nome do solvente C.');
+          return;
+        }
+        showFieldError(solventC, '');
+        const nameC = solventC.value.trim();
+        const includesC = Boolean(nameC);
+        for (const element of solventCElements) element.hidden = !includesC;
+        for (const id of ['prepare-percent-c', 'initial-percent-c']) {
+          const input = byId(id);
+          input.disabled = !includesC;
+          input.required = includesC;
+        }
+        byId('adjust-hint').textContent = includesC
+          ? 'Adicione apenas B puro. Os volumes de A e C ficam constantes. Quando há C na mistura, a adição de B diminui a porcentagem de C.'
+          : 'Adicione apenas B puro. O volume de A fica constante.';
+
+        if (activePanel.id === 'prepare') {
+          renderPrepare(nameA, nameB, nameC);
+        } else {
+          renderAdjust(nameA, nameB, nameC);
+        }
+      }
+
+      function setupTabs(tabs, onSelect) {
+        function activate(index) {
+          tabs.forEach((tab, tabIndex) => {
+            const selected = tabIndex === index;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            byId(tab.getAttribute('aria-controls')).hidden = !selected;
+          });
+          onSelect?.(byId(tabs[index].getAttribute('aria-controls')));
+        }
+
+        tabs.forEach((tab, index) => {
+          tab.addEventListener('click', () => activate(index));
+          tab.addEventListener('keydown', (event) => {
+            let nextIndex;
+            switch (event.key) {
+              case 'ArrowLeft': nextIndex = (index + tabs.length - 1) % tabs.length; break;
+              case 'ArrowRight': nextIndex = (index + 1) % tabs.length; break;
+              case 'Home': nextIndex = 0; break;
+              case 'End': nextIndex = tabs.length - 1; break;
+              default: return;
+            }
+            event.preventDefault();
+            activate(nextIndex);
+            tabs[nextIndex].focus();
+          });
+        });
+      }
+
+      function setupOutputTabs(result) {
+        const titleId = result.getAttribute('aria-labelledby');
+        const tablist = document.createElement('div');
+        tablist.className = 'output-tabs';
+        tablist.setAttribute('role', 'tablist');
+        tablist.setAttribute('aria-label', 'Exibição da saída');
+
+        const views = [
+          { id: 'results', label: 'Resultados', panel: result.querySelector('.result-summary') },
+          { id: 'calculations', label: 'Cálculos', panel: result.querySelector('.calculation-body') }
         ];
-        if (usesMicroliters) {
-          steps.push(`Volume em µL = ${soluteMl} × 1.000 ≈ ${formatQuantity(solute * 1000, 4)}\u00a0µL`);
-        }
-        showSteps('solution-liquid-work', steps);
-        const instruction = byId('solution-liquid-instruction');
-        if (concentration.value === 0) {
-          instruction.textContent = `Use somente o solvente até atingir ${volume.text}\u00a0mL.`;
-        } else if (concentration.value === 100) {
-          instruction.textContent = `Use somente o soluto líquido até atingir ${volume.text}\u00a0mL.`;
-        } else {
-          instruction.textContent = `Após transferir o volume calculado de soluto, complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
-        }
-        displayResult(liquidForm);
+        const outputTabs = views.map(({ id, label, panel }) => {
+          const selected = id === 'results';
+          panel.id = `${titleId}-${id}`;
+          panel.setAttribute('role', 'tabpanel');
+          panel.tabIndex = 0;
+          panel.hidden = !selected;
+
+          const button = document.createElement('button');
+          button.id = `${panel.id}-tab`;
+          button.type = 'button';
+          button.textContent = label;
+          button.tabIndex = selected ? 0 : -1;
+          button.setAttribute('role', 'tab');
+          button.setAttribute('aria-selected', String(selected));
+          button.setAttribute('aria-controls', panel.id);
+          panel.setAttribute('aria-labelledby', button.id);
+          tablist.append(button);
+          return button;
+        });
+        result.prepend(tablist);
+        setupTabs(outputTabs);
       }
 
-      function calculateSolidSolution() {
-        const unit = solidUnits[solidConcentrationUnit.value];
-        const usesMolarMass = solidConcentrationUnit.value === 'moles-per-liter';
-        molarMassField.hidden = !usesMolarMass;
-        molarMassInput.disabled = !usesMolarMass;
-        molarMassInput.required = usesMolarMass;
-        byId('solution-solid-concentration-label').textContent = `Concentração desejada (${unit.concentrationUnit})`;
-        byId('solution-solid-method-text').textContent = unit.explanation;
-        byId('solution-solid-method-mass').textContent = `Massa (${unit.massUnit})`;
-        byId('solution-solid-method-formula').textContent = unit.formula;
+      if (interactive) document.querySelectorAll('.result').forEach(setupOutputTabs);
+      if (interactive) setupTabs(mixtureTabs, (panel) => {
+        activePanel = panel;
+        calculate();
+      });
 
-        const volume = readQuantity('solution-solid-volume');
-        const concentration = readQuantity('solution-solid-concentration', { inclusive: true });
-        const molarMass = usesMolarMass ? readQuantity('solution-solid-molar-mass') : null;
-        if (!volume || !concentration || (usesMolarMass && !molarMass)) {
-          displayResult(solidForm, 'Preencha os dados do preparo para calcular a massa de soluto.');
-          return;
+      setupCalculator(form, calculate);
+
+      {
+        const liquidForm = byId('solution-liquid-form');
+        const solidForm = byId('solution-solid-form');
+        const solidConcentrationUnit = byId('solution-solid-unit');
+        const molarMassField = byId('solution-solid-molar-mass-field');
+        const molarMassInput = byId('solution-solid-molar-mass');
+
+        const solidUnits = {
+          'mass-percent': {
+            concentrationUnit: '% m/v',
+            massUnit: 'g',
+            volumeDivisor: 100,
+            formula: 'concentração (% m/v) × volume final (mL) ÷ 100',
+            explanation: 'Cada 1% m/v corresponde a 1 g de soluto em 100 mL de solução. Ajuste essa proporção ao volume final desejado.'
+          },
+          'milligrams-per-milliliter': {
+            concentrationUnit: 'mg/mL',
+            massUnit: 'mg',
+            volumeDivisor: 1,
+            formula: 'concentração (mg/mL) × volume final (mL)',
+            explanation: 'Multiplique os miligramas por mililitro pelo volume final em mililitros para obter a massa em miligramas.'
+          },
+          'grams-per-liter': {
+            concentrationUnit: 'g/L',
+            massUnit: 'g',
+            volumeDivisor: 1000,
+            formula: 'concentração (g/L) × volume final (L)',
+            explanation: 'Divida o volume em mL por 1.000 para convertê-lo em litros. Multiplique pela concentração em g/L para obter a massa em gramas.'
+          },
+          'moles-per-liter': {
+            concentrationUnit: 'M',
+            massUnit: 'g',
+            volumeDivisor: 1000,
+            formula: 'concentração (mol/L) × volume final (L) × massa molar (g/mol)',
+            explanation: '1 M equivale a 1 mol/L. Divida os mL por 1.000 para obter litros. Multiplique pela concentração para encontrar a quantidade em mol e pela massa molar para convertê-la em gramas.'
+          }
+        };
+
+        function calculateLiquidSolution() {
+          const volume = readQuantity('solution-liquid-volume');
+          const concentration = readQuantity('solution-liquid-concentration', {
+            inclusive: true,
+            max: 100,
+            minMessage: 'Use uma concentração entre 0 e 100% v/v.',
+            maxMessage: 'Use uma concentração entre 0 e 100% v/v.'
+          });
+          if (!volume || !concentration) {
+            displayResult(liquidForm, 'Preencha o volume final e a concentração para calcular.');
+            return;
+          }
+
+          const fraction = concentration.value / 100;
+          const solute = volume.value * fraction;
+          if (solute === 0 && concentration.value > 0) {
+            displayResult(liquidForm, 'O volume de soluto está abaixo do limite de cálculo. Confira os valores informados.');
+            return;
+          }
+
+          const displayedSolute = displayVolume('solution-liquid-amount', solute);
+          byId('solution-liquid-context').textContent = `Volume final da solução · ${volume.text}\u00a0mL`;
+          const fractionText = formatQuantity(fraction, 8);
+          const usesMicroliters = solute > 0 && solute < 1;
+          const soluteMl = formatQuantity(solute, 8);
+          const steps = [
+            `Fração em volume = ${concentration.text} ÷ 100 ≈ ${fractionText}`,
+            `Volume do soluto = ${volume.text}\u00a0mL × ${fractionText} ≈ ${usesMicroliters ? `${soluteMl}\u00a0mL` : displayedSolute}`
+          ];
+          if (usesMicroliters) {
+            steps.push(`Volume em µL = ${soluteMl} × 1.000 ≈ ${formatQuantity(solute * 1000, 4)}\u00a0µL`);
+          }
+          showSteps('solution-liquid-work', steps);
+          const instruction = byId('solution-liquid-instruction');
+          if (concentration.value === 0) {
+            instruction.textContent = `Use somente o solvente até atingir ${volume.text}\u00a0mL.`;
+          } else if (concentration.value === 100) {
+            instruction.textContent = `Use somente o soluto líquido até atingir ${volume.text}\u00a0mL.`;
+          } else {
+            instruction.textContent = `Após transferir o volume calculado de soluto, complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
+          }
+          displayResult(liquidForm);
         }
 
-        const scaledVolume = volume.value / unit.volumeDivisor;
-        const concentrationTimesVolume = concentration.value * scaledVolume;
-        const mass = concentrationTimesVolume * (molarMass?.value ?? 1);
-        if (mass === 0 && concentration.value > 0) {
-          displayResult(solidForm, 'A massa está abaixo do limite de cálculo. Confira os valores informados.');
-          return;
-        }
-        if (!Number.isFinite(mass)) {
-          displayResult(solidForm, 'A massa excede o limite de cálculo. Confira os valores informados.');
-          return;
+        function calculateSolidSolution() {
+          const unit = solidUnits[solidConcentrationUnit.value];
+          const usesMolarMass = solidConcentrationUnit.value === 'moles-per-liter';
+          molarMassField.hidden = !usesMolarMass;
+          molarMassInput.disabled = !usesMolarMass;
+          molarMassInput.required = usesMolarMass;
+          byId('solution-solid-concentration-label').textContent = `Concentração desejada (${unit.concentrationUnit})`;
+          byId('solution-solid-method-text').textContent = unit.explanation;
+          byId('solution-solid-method-mass').textContent = `Massa (${unit.massUnit})`;
+          byId('solution-solid-method-formula').textContent = unit.formula;
+
+          const volume = readQuantity('solution-solid-volume');
+          const concentration = readQuantity('solution-solid-concentration', { inclusive: true });
+          const molarMass = usesMolarMass ? readQuantity('solution-solid-molar-mass') : null;
+          if (!volume || !concentration || (usesMolarMass && !molarMass)) {
+            displayResult(solidForm, 'Preencha os dados do preparo para calcular a massa de soluto.');
+            return;
+          }
+
+          const scaledVolume = volume.value / unit.volumeDivisor;
+          const concentrationTimesVolume = concentration.value * scaledVolume;
+          const mass = concentrationTimesVolume * (molarMass?.value ?? 1);
+          if (mass === 0 && concentration.value > 0) {
+            displayResult(solidForm, 'A massa está abaixo do limite de cálculo. Confira os valores informados.');
+            return;
+          }
+          if (!Number.isFinite(mass)) {
+            displayResult(solidForm, 'A massa excede o limite de cálculo. Confira os valores informados.');
+            return;
+          }
+
+          const amount = formatQuantity(mass, 4);
+          byId('solution-solid-context').textContent = `Volume final da solução · ${volume.text}\u00a0mL`;
+          byId('solution-solid-amount').textContent = amount;
+          byId('solution-solid-mass-unit').textContent = unit.massUnit;
+          const steps = [];
+          let volumeTerm = `${volume.text}\u00a0mL`;
+          let concentrationTerm = `${concentration.text}\u00a0${unit.concentrationUnit}`;
+          if (unit.volumeDivisor === 100) {
+            volumeTerm = formatQuantity(scaledVolume, 8);
+            steps.push(`Porções de 100\u00a0mL = ${volume.text}\u00a0mL ÷ 100\u00a0mL ≈ ${volumeTerm}`);
+            concentrationTerm = `${concentration.text}\u00a0g por porção`;
+          } else if (unit.volumeDivisor === 1000) {
+            volumeTerm = `${formatQuantity(scaledVolume, 8)}\u00a0L`;
+            steps.push(`Volume em litros = ${volume.text}\u00a0mL ÷ 1.000 ≈ ${volumeTerm}`);
+            if (molarMass) concentrationTerm = `${concentration.text}\u00a0mol/L`;
+          }
+
+          if (molarMass) {
+            const molesText = formatQuantity(concentrationTimesVolume, 8);
+            steps.push(
+              `Quantidade de soluto = ${concentrationTerm} × ${volumeTerm} ≈ ${molesText}\u00a0mol`,
+              `Massa = ${molesText}\u00a0mol × ${molarMass.text}\u00a0g/mol ≈ ${amount}\u00a0g`
+            );
+          } else {
+            steps.push(`Massa = ${concentrationTerm} × ${volumeTerm} ≈ ${amount}\u00a0${unit.massUnit}`);
+          }
+          showSteps('solution-solid-work', steps);
+          byId('solution-solid-instruction').textContent = concentration.value === 0
+            ? `Use somente o solvente até atingir ${volume.text}\u00a0mL.`
+            : `Dissolva o soluto e complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
+          displayResult(solidForm);
         }
 
-        const amount = formatQuantity(mass, 4);
-        byId('solution-solid-context').textContent = `Volume final da solução · ${volume.text}\u00a0mL`;
-        byId('solution-solid-amount').textContent = amount;
-        byId('solution-solid-mass-unit').textContent = unit.massUnit;
-        const steps = [];
-        let volumeTerm = `${volume.text}\u00a0mL`;
-        let concentrationTerm = `${concentration.text}\u00a0${unit.concentrationUnit}`;
-        if (unit.volumeDivisor === 100) {
-          volumeTerm = formatQuantity(scaledVolume, 8);
-          steps.push(`Porções de 100\u00a0mL = ${volume.text}\u00a0mL ÷ 100\u00a0mL ≈ ${volumeTerm}`);
-          concentrationTerm = `${concentration.text}\u00a0g por porção`;
-        } else if (unit.volumeDivisor === 1000) {
-          volumeTerm = `${formatQuantity(scaledVolume, 8)}\u00a0L`;
-          steps.push(`Volume em litros = ${volume.text}\u00a0mL ÷ 1.000 ≈ ${volumeTerm}`);
-          if (molarMass) concentrationTerm = `${concentration.text}\u00a0mol/L`;
-        }
-
-        if (molarMass) {
-          const molesText = formatQuantity(concentrationTimesVolume, 8);
-          steps.push(
-            `Quantidade de soluto = ${concentrationTerm} × ${volumeTerm} ≈ ${molesText}\u00a0mol`,
-            `Massa = ${molesText}\u00a0mol × ${molarMass.text}\u00a0g/mol ≈ ${amount}\u00a0g`
-          );
-        } else {
-          steps.push(`Massa = ${concentrationTerm} × ${volumeTerm} ≈ ${amount}\u00a0${unit.massUnit}`);
-        }
-        showSteps('solution-solid-work', steps);
-        byId('solution-solid-instruction').textContent = concentration.value === 0
-          ? `Use somente o solvente até atingir ${volume.text}\u00a0mL.`
-          : `Dissolva o soluto e complete com solvente até atingir ${volume.text}\u00a0mL de solução.`;
-        displayResult(solidForm);
+        setupCalculator(liquidForm, calculateLiquidSolution);
+        setupCalculator(solidForm, calculateSolidSolution);
       }
 
-      setupCalculator(liquidForm, calculateLiquidSolution);
-      setupCalculator(solidForm, calculateSolidSolution);
+      {
+        const yieldForm = byId('yield-form');
+        const basis = byId('yield-basis');
+
+        function calculateYield() {
+          const initial = readQuantity('yield-initial');
+          const tare = readQuantity('yield-tare', { inclusive: true });
+          const gross = readQuantity('yield-gross', { inclusive: true });
+          if (!initial || !tare || !gross) {
+            displayResult(yieldForm, 'Preencha as pesagens para calcular o rendimento.');
+            return;
+          }
+
+          if (gross.value < tare.value) {
+            showFieldError(byId('yield-gross'), 'A massa do recipiente com o produto deve ser igual ou maior que a do recipiente vazio.');
+            displayResult(yieldForm, 'Confira a massa do recipiente com o produto.');
+            return;
+          }
+
+          const net = gross.value - tare.value;
+          const fraction = net / initial.value;
+          const percent = fraction * 100;
+          if (net > 0 && percent === 0) {
+            displayResult(yieldForm, 'O rendimento está abaixo do limite de cálculo. Confira as pesagens.');
+            return;
+          }
+          if (!Number.isFinite(percent)) {
+            displayResult(yieldForm, 'O rendimento excede o limite de cálculo. Confira as pesagens.');
+            return;
+          }
+
+          const netText = formatQuantity(net, 4);
+          const calculatedNetText = formatQuantity(net, 8);
+          const fractionText = formatQuantity(fraction, 8);
+          const percentText = formatQuantity(percent);
+          const difference = `${gross.text}\u00a0g − ${tare.text}\u00a0g`;
+          byId('yield-net').textContent = netText;
+          byId('yield-percent').textContent = percentText;
+          byId('yield-result-basis').textContent = `Base · ${basis.selectedOptions[0].textContent.toLowerCase()}`;
+          showSteps('yield-work-net', [
+            `Massa líquida = ${difference} ≈ ${netText}\u00a0g`
+          ]);
+          showSteps('yield-work-percent', [
+            `Fração recuperada = ${calculatedNetText}\u00a0g ÷ ${initial.text}\u00a0g ≈ ${fractionText}`,
+            `Rendimento = ${fractionText} × 100 ≈ ${percentText}\u00a0%`
+          ]);
+          displayResult(yieldForm);
+        }
+
+        setupCalculator(yieldForm, calculateYield);
+      }
+
+      {
+        const rfForm = byId('rf-form');
+
+        function calculateRf() {
+          const spot = readQuantity('rf-spot', { inclusive: true });
+          const front = readQuantity('rf-front');
+          if (!spot || !front) {
+            displayResult(rfForm, 'Preencha as duas distâncias para calcular o Rf.');
+            return;
+          }
+
+          if (spot.value > front.value) {
+            showFieldError(byId('rf-spot'), 'A distância da mancha deve ser igual ou menor que a distância da frente do solvente.');
+            displayResult(rfForm, 'Confira a distância da mancha.');
+            return;
+          }
+
+          const unit = byId('rf-unit').value;
+          const ratio = spot.value / front.value;
+          if (spot.value > 0 && ratio === 0) {
+            displayResult(rfForm, 'O Rf está abaixo do limite de cálculo. Confira as distâncias.');
+            return;
+          }
+
+          const result = formatQuantity(ratio, 3);
+          byId('rf-value').textContent = result;
+          showSteps('rf-work', [
+            `Rf = ${spot.text}\u00a0${unit} ÷ ${front.text}\u00a0${unit}`,
+            `Como as distâncias estão em ${unit}, as unidades se cancelam. Rf = ${spot.text} ÷ ${front.text}`,
+            `Rf ≈ ${result}`
+          ]);
+          displayResult(rfForm);
+        }
+
+        setupCalculator(rfForm, calculateRf);
+      }
+
+      if (!interactive) return (type, inputs) => {
+        const panel = byId(type);
+        const calculator = panel.closest('form');
+        if (calculator === form) activePanel = panel;
+        for (const field of calculator.querySelectorAll('input, select')) {
+          field.value = inputs[field.id] ?? '';
+        }
+        calculators.get(calculator.id)();
+        return panel.querySelector('.result-data').hidden ? null : readOutput(panel);
+      };
     }
 
-    {
-      const yieldForm = byId('yield-form');
-      const basis = byId('yield-basis');
-
-      function calculateYield() {
-        const initial = readQuantity('yield-initial');
-        const tare = readQuantity('yield-tare', { inclusive: true });
-        const gross = readQuantity('yield-gross', { inclusive: true });
-        if (!initial || !tare || !gross) {
-          displayResult(yieldForm, 'Preencha as pesagens para calcular o rendimento.');
-          return;
+    createCalculators(document);
+    let verifyCalculation;
+    const checkedResults = new Map();
+    function calculatedOutput(type, inputs) {
+      if (!verifyCalculation) {
+        const fragment = document.createDocumentFragment();
+        for (const id of ['mixtures', 'liquid', 'solid', 'yield', 'rf']) {
+          fragment.append(byId('screen-' + id).cloneNode(true));
         }
-
-        if (gross.value < tare.value) {
-          showFieldError(byId('yield-gross'), 'A massa do recipiente com o produto deve ser igual ou maior que a do recipiente vazio.');
-          displayResult(yieldForm, 'Confira a massa do recipiente com o produto.');
-          return;
-        }
-
-        const net = gross.value - tare.value;
-        const fraction = net / initial.value;
-        const percent = fraction * 100;
-        if (net > 0 && percent === 0) {
-          displayResult(yieldForm, 'O rendimento está abaixo do limite de cálculo. Confira as pesagens.');
-          return;
-        }
-        if (!Number.isFinite(percent)) {
-          displayResult(yieldForm, 'O rendimento excede o limite de cálculo. Confira as pesagens.');
-          return;
-        }
-
-        const netText = formatQuantity(net, 4);
-        const calculatedNetText = formatQuantity(net, 8);
-        const fractionText = formatQuantity(fraction, 8);
-        const percentText = formatQuantity(percent);
-        const difference = `${gross.text}\u00a0g − ${tare.text}\u00a0g`;
-        byId('yield-net').textContent = netText;
-        byId('yield-percent').textContent = percentText;
-        byId('yield-result-basis').textContent = `Base · ${basis.selectedOptions[0].textContent.toLowerCase()}`;
-        showSteps('yield-work-net', [
-          `Massa líquida = ${difference} ≈ ${netText}\u00a0g`
-        ]);
-        showSteps('yield-work-percent', [
-          `Fração recuperada = ${calculatedNetText}\u00a0g ÷ ${initial.text}\u00a0g ≈ ${fractionText}`,
-          `Rendimento = ${fractionText} × 100 ≈ ${percentText}\u00a0%`
-        ]);
-        displayResult(yieldForm);
+        verifyCalculation = createCalculators(fragment);
       }
-
-      setupCalculator(yieldForm, calculateYield);
-    }
-
-    {
-      const rfForm = byId('rf-form');
-
-      function calculateRf() {
-        const spot = readQuantity('rf-spot', { inclusive: true });
-        const front = readQuantity('rf-front');
-        if (!spot || !front) {
-          displayResult(rfForm, 'Preencha as duas distâncias para calcular o Rf.');
-          return;
-        }
-
-        if (spot.value > front.value) {
-          showFieldError(byId('rf-spot'), 'A distância da mancha deve ser igual ou menor que a distância da frente do solvente.');
-          displayResult(rfForm, 'Confira a distância da mancha.');
-          return;
-        }
-
-        const unit = byId('rf-unit').value;
-        const ratio = spot.value / front.value;
-        if (spot.value > 0 && ratio === 0) {
-          displayResult(rfForm, 'O Rf está abaixo do limite de cálculo. Confira as distâncias.');
-          return;
-        }
-
-        const result = formatQuantity(ratio, 3);
-        byId('rf-value').textContent = result;
-        showSteps('rf-work', [
-          `Rf = ${spot.text}\u00a0${unit} ÷ ${front.text}\u00a0${unit}`,
-          `Como as distâncias estão em ${unit}, as unidades se cancelam. Rf = ${spot.text} ÷ ${front.text}`,
-          `Rf ≈ ${result}`
-        ]);
-        displayResult(rfForm);
+      // Evita recalcular todo o histórico a cada gravação. A chave inclui todas as entradas.
+      const key = JSON.stringify([type, inputs]);
+      if (!checkedResults.has(key)) {
+        const output = verifyCalculation(type, inputs);
+        if (!output) return null;
+        if (checkedResults.size >= historyLimit) checkedResults.delete(checkedResults.keys().next().value);
+        checkedResults.set(key, output);
       }
-
-      setupCalculator(rfForm, calculateRf);
+      return checkedResults.get(key);
     }
 
     // BEGIN HISTORY DATA
@@ -2201,29 +2261,13 @@
       if (commonSolvents.some(id => id in inputs && typeof inputs[id] !== 'string')) return false;
       const fields = recordFields(type, inputs);
       if (Object.keys(inputs).length !== fields.length) return false;
-      const numbers = {};
       for (const id of fields) {
         const raw = inputs[id];
-        if (typeof raw !== 'string' || raw.length > 256 || /[\r\n]/.test(raw)) return false;
-        if (commonSolvents.includes(id)) {
-          if (id !== 'solvent-c' && !raw.trim()) return false;
-        } else if (choices(id)) {
-          if (!choices(id).includes(raw)) return false;
-        } else {
-          const n = Number(raw.replace(',', '.'));
-          if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw.trim()) || !Number.isFinite(n) || n < 0) return false;
-          if (n === 0 && (/[1-9]/.test(raw) || /volume|molar-mass|yield-initial|rf-front/.test(id))) return false;
-          if ((id.includes('percent') || id === 'solution-liquid-concentration') && n > 100) return false;
-          numbers[id] = n;
-        }
+        if (typeof raw !== 'string' || raw.length > appConfig.inputMaxLength || /[\r\n]/.test(raw)) return false;
+        const options = choices(id);
+        if (options && !options.includes(raw)) return false;
       }
-      const b = numbers['initial-percent'] ?? numbers['prepare-percent'];
-      const c = numbers['initial-percent-c'] ?? numbers['prepare-percent-c'] ?? 0;
-      if (b + c > 100 || (b === 100 && c > 0) || (c === 100 && b > 0)) return false;
-      const target = numbers['target-percent'];
-      if (target < b || (target === 100 && b !== 100)) return false;
-      if (numbers['yield-gross'] < numbers['yield-tare'] || numbers['rf-spot'] > numbers['rf-front']) return false;
-      return true;
+      return Boolean(calculatedOutput(type, inputs));
     }
 
     function checkRecords(records) {
@@ -2382,13 +2426,17 @@
       const inputs = {};
       for (const id of recordTypes.get(type).slice(1)) inputs[id] = byId(id).value;
       for (const id of recordFields(type, inputs)) inputs[id] = byId(id).value;
+      return { type, inputs, ...readOutput(panel), version: appConfig.version, formula: appConfig.formulaVersion };
+    }
+
+    function readOutput(panel) {
       const copy = panel.querySelector('.result').cloneNode(true);
       copy.querySelectorAll('[data-solvent-c][hidden], [data-calculated][hidden]').forEach(el => el.remove());
       const text = el => el.textContent.trim().replace(/\s+/g, ' ');
       const summary = Array.from(copy.querySelectorAll('.result-data .metric, .result-data .result-context'), el =>
         el.matches('.metric') ? text(el.querySelector('dt')) + ' · ' + text(el.querySelector('dd')) : text(el));
       const steps = Array.from(copy.querySelectorAll('.formulas p, .work h3, .work li, .calculation-explanation p'), text);
-      return { type, inputs, summary, steps, version: appConfig.version, formula: appConfig.formulaVersion };
+      return { summary, steps };
     }
 
     function newRecordId() {
@@ -2461,10 +2509,10 @@
       ask('Reutilizar cálculo?', 'Os dados atuais desta calculadora serão substituídos. Os registros salvos serão mantidos.', 'Reutilizar', () => restoreRecord(record));
     }
 
-    function savedDetails(record) {
+    function savedDetails(record, expanded) {
       const details = make('details');
       details.append(make('summary', 'Ver cálculo'));
-      details.addEventListener('toggle', () => {
+      function fillDetails() {
         if (!details.open || details.childElementCount > 1) return;
         const body = make('div', '', 'saved-work');
         body.append(make('h3', 'Dados informados'));
@@ -2480,7 +2528,12 @@
         for (const step of record.steps) body.append(make('p', step));
         body.append(make('p', record.version + ' · Versão do cálculo ' + record.formula, 'meta'));
         details.append(body);
-      });
+      }
+      details.addEventListener('toggle', fillDetails);
+      if (expanded) {
+        details.open = true;
+        fillDetails();
+      }
       return details;
     }
 
@@ -2498,7 +2551,7 @@
       (next?.querySelector('summary') || byId('history-import')).focus();
     }
 
-    function historyEntry(record) {
+    function historyEntry(record, expanded = false) {
       const card = make('article', '', 'card history-entry');
       const title = recordTypes.get(record.type)[0];
       const stamp = dateFormat.format(new Date(record.date));
@@ -2518,11 +2571,21 @@
         actionButton('Excluir', () => ask('Excluir registro?', (record.name || title) + ' · ' + stamp +
           '. Esta ação não pode ser desfeita.', 'Excluir', () => changeRecord(record)), 'subtle')
       );
-      card.append(savedDetails(record), actions);
+      card.dataset.recordId = record.id;
+      card.append(savedDetails(record, expanded), actions);
       return card;
     }
 
-    function renderHistory(message = '') {
+    function renderHistory(message = '', preserve = false) {
+      const cards = preserve ? Array.from(historyList.querySelectorAll('.history-entry')) : [];
+      const expanded = new Set(cards.filter(card => card.querySelector('details').open).map(card => card.dataset.recordId));
+      const focused = document.activeElement;
+      const entry = focused.closest('.history-entry');
+      const index = cards.indexOf(entry);
+      const controls = 'summary, button';
+      const control = entry ? Array.from(entry.querySelectorAll(controls)).indexOf(focused) : -1;
+      const anchor = cards[index] || cards.find(card => card.getBoundingClientRect().bottom > 0);
+      const top = anchor?.getBoundingClientRect().top;
       historyList.replaceChildren();
       historyStatus.textContent = message;
       byId('history-export').disabled = byId('history-clear').disabled = true;
@@ -2540,12 +2603,23 @@
         }
         byId('history-export').disabled = byId('history-clear').disabled = false;
         if (records.length >= Math.ceil(historyLimit * appConfig.historyWarningRatio)) historyStatus.textContent += ' O histórico está quase cheio. Exporte uma cópia para conservar seus registros.';
-        historyList.append(...records.map(historyEntry));
+        historyList.append(...records.map(record => historyEntry(record, expanded.has(record.id))));
       } catch (error) {
         historyStatus.textContent = error.problem || error.message;
         if ('raw' in error) {
           unreadableHistory = error.raw;
           historyRecovery.hidden = false;
+        }
+      } finally {
+        if (anchor) {
+          const updated = Array.from(historyList.querySelectorAll('.history-entry'));
+          const same = updated.find(card => card.dataset.recordId === anchor.dataset.recordId);
+          const replacement = same || updated[Math.min(cards.indexOf(anchor), updated.length - 1)];
+          if (index >= 0) {
+            const target = same?.querySelectorAll(controls)[control] || replacement?.querySelector('summary');
+            (target || byId('history-import')).focus({ preventScroll: true });
+          }
+          if (replacement) window.scrollBy(0, replacement.getBoundingClientRect().top - top);
         }
       }
     }
@@ -2623,14 +2697,29 @@
       if (!file) return;
       try {
         if (file.size > appConfig.importMaxMegabytes * 1024 * 1024) throw new Error(`O arquivo ultrapassa o limite de ${appConfig.importMaxMegabytes} MB.`);
-        const incoming = parseBackup(await file.text());
+        const imported = parseBackup(await file.text());
         const current = readRecords();
-        const count = mergeRecords(current, incoming).length - current.length;
+        const fresh = mergeRecords(current, imported).slice(current.length);
+        const count = fresh.length;
         if (!count) {
           historyStatus.textContent = 'A cópia não contém registros novos.';
           return;
         }
-        ask('Importar histórico?', 'Novos registros na cópia: ' + count + '. Os registros já presentes serão mantidos. Importe apenas arquivos de confiança.', 'Importar', () => {
+        let differences = 0;
+        const incoming = fresh.map(record => {
+          const output = calculatedOutput(record.type, record.inputs);
+          const same = key => JSON.stringify(record[key]) === JSON.stringify(output[key]);
+          if (same('summary') && same('steps')) return record;
+          differences++;
+          return { ...record, ...output, version: appConfig.version, formula: appConfig.formulaVersion };
+        });
+        const warning = differences
+          ? ' Registros com resultados ou etapas diferentes da versão atual: ' + differences +
+            '. A diferença pode ser de formatação. Se continuar, esses cálculos serão substituídos pelos recalculados, mantendo dados, datas e observações.'
+          : '';
+        ask('Importar histórico?', 'Novos registros na cópia: ' + count + '.' + warning +
+          ' Os registros já presentes serão mantidos. Importe apenas arquivos de confiança.',
+          differences ? 'Importar recalculados' : 'Importar', () => {
           const latest = readRecords();
           const merged = mergeRecords(latest, incoming);
           writeRecords(merged);
@@ -2639,7 +2728,7 @@
       } catch (error) { historyStatus.textContent = 'Importação cancelada. ' + error.message; }
     };
     window.addEventListener('storage', event => {
-      if ((event.key === historyKey || event.key === null) && !byId('screen-history').hidden) renderHistory('Histórico atualizado em outra aba.');
+      if ((event.key === historyKey || event.key === null) && !byId('screen-history').hidden) renderHistory('Histórico atualizado em outra aba.', true);
     });
 
     const screens = new Map(Array.from(document.querySelectorAll('[data-screen]'), (element) => [element.dataset.screen, element]));
