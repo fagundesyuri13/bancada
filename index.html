@@ -194,6 +194,7 @@
       letter-spacing: -.026em;
     }
     .intro p { margin-top: .5rem; line-height: 1.5; }
+    #screen-home .intro p { text-align: justify; hyphens: auto; }
     .intro h1:focus { outline: none; }
 
     .breadcrumbs { margin-bottom: 1.3rem; font-size: .9rem; }
@@ -529,7 +530,7 @@
       .tabs button { padding-inline: .25rem; }
       .output-tabs button { flex: 1; padding-inline: .35rem; }
     }
-    /* ===== Visual Beta 1.5.3 ===== */
+    /* ===== Tema da Bancada ===== */
     :root {
       --page: #F1F4F7;
       --white: #FFFFFF;
@@ -874,9 +875,11 @@
           <p class="hint">Exporte uma cópia antes de limpar os dados do navegador ou mudar de dispositivo. A importação mantém os registros existentes.</p>
           <p id="history-status" class="history-status" role="status"></p>
           <div id="history-recovery" class="history-recovery" hidden>
-            <p>Baixe os dados brutos antes de reiniciar. O arquivo guarda tudo o que estava salvo, para análise ou recuperação posterior.</p>
+            <p>Baixe os dados brutos e selecione o arquivo salvo para conferir a cópia neste dispositivo. O histórico só poderá ser reiniciado se o conteúdo for idêntico.</p>
             <div class="history-actions">
               <button class="example-button" type="button" id="history-raw">Baixar dados brutos</button>
+              <button class="example-button" type="button" id="history-verify" disabled>Conferir cópia</button>
+              <input type="file" id="history-copy" accept=".txt,text/plain" hidden>
               <button class="example-button subtle" type="button" id="history-reset" disabled>Reiniciar histórico</button>
             </div>
           </div>
@@ -1472,7 +1475,6 @@
         dialog.showModal();
         select(0);
       });
-      dialog.addEventListener('close', () => open.focus());
       close.addEventListener('click', () => dialog.close());
       dialog.addEventListener('click', (event) => { if (isBackdropClick(event, dialog)) dialog.close(); });
       tabs.forEach((tab, i) => {
@@ -1486,10 +1488,6 @@
         });
       });
     })();
-    // Voltar/avançar no navegador não deixa janelas de acesso abertas sobre outra tela.
-    window.addEventListener('hashchange', () => {
-      document.querySelectorAll('#access-dialog[open], #samples-dialog[open], #notebook-dialog[open]').forEach(d => d.close());
-    });
     // Banco de amostras bloqueado para visitantes: apenas apresentação visual.
     (() => {
       const dialog = document.getElementById('samples-dialog');
@@ -1516,7 +1514,7 @@
     // Versão e limites do aplicativo. Estes valores não se repetem em nenhum outro trecho.
     const appConfig = Object.freeze({
       // Versão exibida no rodapé e gravada em cada novo registro (apenas informativa).
-      version: 'Beta 1.5.3',
+      version: 'Beta 1.5.4',
       // Versão das fórmulas. Aumente somente quando um cálculo mudar de resultado.
       // Registros com versão de fórmula igual ou menor continuam aceitos.
       formulaVersion: 1,
@@ -1652,25 +1650,28 @@
     function setupCalculator(calculator, recalculate) {
       const button = calculator.querySelector('[data-example-button]');
       const fields = Array.from(calculator.querySelectorAll('input, select'));
-      const exampleValues = fields.map((field) => field.dataset.example ?? field.value);
-      let realValues = null;
+      const exampleValues = fields.map(field => field.dataset.example ?? field.value);
+      let draft = null;
 
       button.addEventListener('click', () => {
-        const enteringExample = realValues === null;
-        const values = enteringExample ? exampleValues : realValues;
-        realValues = enteringExample ? fields.map((field) => field.value) : null;
+        const enteringExample = draft === null;
+        if (enteringExample) {
+          draft = fields.map(field => ({ value: field.value, visited: field.dataset.visited }));
+        }
         fields.forEach((field, index) => {
-          field.value = values[index];
-          delete field.dataset.visited;
+          field.value = enteringExample ? exampleValues[index] : draft[index].value;
+          if (enteringExample || draft[index].visited === undefined) delete field.dataset.visited;
+          else field.dataset.visited = draft[index].visited;
         });
         if (enteringExample && calculator.id === 'solution-solid-form') {
           const unit = byId('solution-solid-unit');
-          unit.value = realValues[fields.indexOf(unit)];
+          unit.value = draft[fields.indexOf(unit)].value;
           if (unit.value === 'moles-per-liter') {
             byId('solution-solid-concentration').value = '0,1';
             byId('solution-solid-molar-mass').value = '58,44';
           }
         }
+        if (!enteringExample) draft = null;
         calculator.classList.toggle('is-example', enteringExample);
         button.textContent = enteringExample ? 'Sair do exemplo' : 'Carregar exemplo';
         recalculate();
@@ -2324,8 +2325,13 @@
       const link = make('a');
       link.href = URL.createObjectURL(new Blob([content], { type }));
       link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      document.body.append(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      }
     }
     const today = () => new Date().toISOString().slice(0, 10);
     const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -2523,6 +2529,8 @@
       byId('history-count').textContent = '';
       historyRecovery.hidden = true;
       unreadableHistory = null;
+      byId('history-verify').disabled = true;
+      byId('history-reset').disabled = true;
       try {
         const records = readRecords().sort((a, b) => b.date.localeCompare(a.date));
         byId('history-count').textContent = records.length + (records.length === 1 ? ' registro' : ' registros') + ' de ' + historyLimit;
@@ -2537,7 +2545,6 @@
         historyStatus.textContent = error.problem || error.message;
         if ('raw' in error) {
           unreadableHistory = error.raw;
-          byId('history-reset').disabled = true;
           historyRecovery.hidden = false;
         }
       }
@@ -2545,14 +2552,46 @@
 
     byId('history-raw').onclick = () => {
       if (unreadableHistory === null) return;
-      downloadFile(unreadableHistory, 'labnano-historico-bruto-' + today() + '.txt', 'text/plain');
-      byId('history-reset').disabled = false;
-      historyStatus.textContent = 'Download dos dados brutos solicitado. Guarde o arquivo antes de reiniciar o histórico.';
+      byId('history-reset').disabled = true;
+      byId('history-verify').disabled = true;
+      try {
+        downloadFile(unreadableHistory, 'labnano-historico-bruto-' + today() + '.txt', 'text/plain');
+        byId('history-verify').disabled = false;
+        historyStatus.textContent = 'Download solicitado. Clique em “Conferir cópia” e escolha o arquivo .txt salvo.';
+      } catch {
+        historyStatus.textContent = 'Não foi possível iniciar o download. Verifique as permissões do navegador.';
+      }
+    };
+
+    byId('history-verify').onclick = () => byId('history-copy').click();
+    byId('history-copy').onchange = async event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      const expected = unreadableHistory;
+      if (!file || expected === null) return;
+      const reset = byId('history-reset');
+      reset.disabled = true;
+      try {
+        const original = new TextEncoder().encode(expected);
+        const copy = file.size === original.length ? new Uint8Array(await file.arrayBuffer()) : null;
+        const matches = copy !== null && original.every((byte, index) => byte === copy[index]);
+        if (expected !== unreadableHistory || byId('history-verify').disabled) return;
+        if (readRawHistory() !== expected) {
+          renderHistory('O histórico mudou. Confira os dados atuais.');
+          return;
+        }
+        reset.disabled = !matches;
+        historyStatus.textContent = matches
+          ? 'Cópia conferida. Guarde o arquivo para recuperação.'
+          : 'O arquivo não corresponde ao histórico. Selecione a cópia correta ou baixe os dados novamente.';
+      } catch {
+        historyStatus.textContent = 'Não foi possível conferir a cópia. Tente novamente.';
+      }
     };
 
     byId('history-reset').onclick = () => {
       const expected = unreadableHistory;
-      if (expected === null) return;
+      if (expected === null || byId('history-reset').disabled) return;
       ask('Reiniciar histórico?', 'Os dados ilegíveis serão apagados deste navegador. Use o arquivo baixado se precisar recuperá-los.', 'Reiniciar', () => {
         resetHistory(expected);
         renderHistory('Histórico reiniciado. Os próximos cálculos serão salvos normalmente.');
@@ -2602,7 +2641,6 @@
     window.addEventListener('storage', event => {
       if ((event.key === historyKey || event.key === null) && !byId('screen-history').hidden) renderHistory('Histórico atualizado em outra aba.');
     });
-    window.addEventListener('hashchange', () => historyDialog.close());
 
     const screens = new Map(Array.from(document.querySelectorAll('[data-screen]'), (element) => [element.dataset.screen, element]));
     const breadcrumbs = document.querySelector('.breadcrumbs');
@@ -2617,7 +2655,7 @@
     const backTop = byId('back-top');
     function updateBackTop() {
       const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-      backTop.hidden = window.scrollY <= 0 || remaining > 2;
+      backTop.hidden = window.scrollY <= 0 || remaining > 120;
     }
     backTop.onclick = () => {
       document.querySelector('.lab-banner').focus({ preventScroll: true });
@@ -2664,7 +2702,10 @@
       }
     }
 
-    window.addEventListener('hashchange', () => navigate(true));
+    window.addEventListener('hashchange', () => {
+      document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+      navigate(true);
+    });
     byId('skip-link').addEventListener('click', event => {
       event.preventDefault();
       const heading = byId([...screens.values()].find(screen => !screen.hidden).getAttribute('aria-labelledby'));
