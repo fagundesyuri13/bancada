@@ -1,2 +1,2 @@
-# calculadora-bancada
-Calculadora de bancada para preparo de soluções, misturas de solventes, rendimento de extração e Rf de CCD.
+# Bancada
+Página da bancada do LabNano para cálculos, banco de amostras e caderno virtual.
